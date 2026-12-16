@@ -1,3 +1,5 @@
+import {sample} from "./render.js";
+import {encode,decode,invoke,save} from "./export.js";
 import { at, clock, type Scene } from "./clock.js";
 
 const el = <T extends Element = HTMLElement>(id: string) => document.getElementById(id) as unknown as T;
@@ -18,18 +20,16 @@ function write(name: string, value: string) {
 }
 
 function start(scene: Scene) {
-  const curve = el<SVGPathElement>("curve");
-  curve.setAttribute("d", scene.arrow.path);
+  const ctx=el<HTMLCanvasElement>("board").getContext("2d")!;
+  let paint=sample(scene,scene.title);
   seek.max = String(scene.durationMs);
   let captions = read("captions") !== "false";
   voice.muted = read("muted") === "true";
   input.value = (read("title") || scene.title).slice(0, input.maxLength);
   function showTitle() {
     const title = input.value.trim() || scene.title;
-    const node = el<SVGTextElement>("sceneTitle");
-    node.textContent = title;
-    node.setAttribute("font-size", "55");
-    node.setAttribute("font-size", String(Math.min(55, 55 * 850 / Math.max(1, node.getComputedTextLength()))));
+    paint=sample(scene,title);
+    paint(ctx,voice.currentTime*1000,captions);
     document.querySelector("h1")!.textContent = title;
   }
   showTitle();
@@ -47,18 +47,12 @@ function start(scene: Scene) {
   });
   let raf = 0;
   function render(position = voice.currentTime * 1000) {
-    const {ms, step, cue, line} = at(scene, position);
+    const {ms, step, cue} = at(scene, position);
     seek.value = String(Math.round(ms));
     seek.setAttribute("aria-valuetext", clock(ms) + " of " + clock(scene.durationMs));
     el("now").textContent = clock(ms);
-    curve.setAttribute("stroke-dashoffset", String(1 - line));
-    el("point").setAttribute("opacity", String(Math.max(0, line * 8 - 7)));
-    el("left").setAttribute("transform", "translate(0 " + (step === 0 ? -8 : 0) + ")");
-    el("right").setAttribute("opacity", step === 0 ? "0.45" : "1");
-    el("caption").hidden = !captions || cue < 0;
-    el("caption").textContent = scene.captions[cue]?.text || "";
-    el("example").hidden = step < 2;
-    el("example").textContent = scene.example[step - 2] || "";
+    paint(ctx,ms,captions);
+    el("caption").textContent = captions ? scene.captions[cue]?.text || "" : "";
     buttons.forEach((b, i) => b.setAttribute("aria-current", String(i === step)));
     play.textContent = voice.ended ? "Replay" : voice.paused ? "Play" : "Pause";
     el("cc").setAttribute("aria-pressed", String(captions));
@@ -112,7 +106,31 @@ function start(scene: Scene) {
     }
     message.textContent = hint;
     play.disabled = false;
+    el<HTMLButtonElement>("save").disabled=false;
     render();
+  };
+  const saveButton=el<HTMLButtonElement>("save");
+  el("open").onclick=()=>void invoke("show_export",{movie:true}).catch(e=>message.textContent=String(e));
+  el("folder").onclick=()=>void invoke("show_export",{movie:false}).catch(e=>message.textContent=String(e));
+  saveButton.onclick=async()=>{
+    const control=new AbortController();
+    voice.pause();
+    const title=input.value.trim()||scene.title;
+    const snapshot=sample(scene,title);
+    const burn=el<HTMLInputElement>("burn").checked;
+    saveButton.disabled=true;
+    el("cancel").hidden=false;
+    el("cancel").onclick=()=>control.abort();
+    const t=performance.now();
+    try{
+      const audio=await decode(await (await fetch(scene.audio)).arrayBuffer());
+      const video=await encode(snapshot,audio,burn,control.signal,n=>message.textContent="Saving video… "+n+"%");
+      el("cancel").hidden=true;
+      const dir=await save(video,title,scene.captions,scene.captions.map(c=>c.text).join(" "));
+      message.textContent="Saved in "+((performance.now()-t)/1000).toFixed(1)+" s · "+dir;
+      el("open").hidden=el("folder").hidden=false;
+    }catch(e){message.textContent=control.signal.aborted?"Export canceled. Your lesson is unchanged.":String(e);}
+    finally{saveButton.disabled=false;el("cancel").hidden=true;}
   };
   voice.src = scene.audio;
   render();

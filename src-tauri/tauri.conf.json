@@ -1,6 +1,6 @@
 {
   "productName": "OpenStage Explainer",
-  "version": "0.1.0",
+  "version": "0.10.0",
   "identifier": "com.openstageauthor.explainer",
   "build": {
     "frontendDist": "../dist",
@@ -10,7 +10,7 @@
     "withGlobalTauri": true,
     "windows": [
       {
-        "title": "OpenStage Explainer • Build 01",
+        "title": "OpenStage Explainer • Build 10",
         "width": 1140,
         "height": 755,
         "minWidth": 850,

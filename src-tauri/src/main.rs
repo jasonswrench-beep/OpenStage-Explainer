@@ -1,7 +1,9 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod files;
+mod projects;
+mod voice;
 use std::{fs, io::Write, path::Path};
-use tauri::Manager;
 
 // The sample is copied once for inspection. Never overwrite a user's edits.
 fn seed(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
@@ -18,10 +20,22 @@ fn seed(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
 
 fn main() {
     tauri::Builder::default()
+        .manage(files::Latest::default())
+        .invoke_handler(tauri::generate_handler![
+            files::save_video,
+            files::show_export,
+            files::narrate,
+            projects::save_project,
+            projects::load_project,
+            projects::recent,
+            projects::get_take,
+            projects::put_take,
+            projects::portable_copy,
+            projects::import_copy
+        ])
         .setup(|app| {
-            let dir = app
-                .path()
-                .app_local_data_dir()?
+            let dir = files::root(app.handle())
+                .map_err(std::io::Error::other)?
                 .join("projects")
                 .join("listen-01");
             fs::create_dir_all(&dir)?;

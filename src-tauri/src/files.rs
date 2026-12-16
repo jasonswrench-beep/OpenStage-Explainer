@@ -1,0 +1,149 @@
+use std::{
+    fs,
+    io::Write,
+    path::{Path, PathBuf},
+    sync::Mutex,
+    time::{SystemTime, UNIX_EPOCH},
+};
+use tauri::{
+    ipc::{InvokeBody, Request},
+    AppHandle, Manager,
+};
+
+#[derive(Default)]
+pub struct Latest(pub Mutex<Option<PathBuf>>);
+
+#[derive(serde::Deserialize)]
+struct Info {
+    title: String,
+    vtt: String,
+    transcript: String,
+}
+
+pub fn root(app: &AppHandle) -> Result<PathBuf, String> {
+    if portable() {
+        return std::env::current_exe()
+            .map_err(|e| e.to_string())?
+            .parent()
+            .map(|p| p.join("Explainer Data"))
+            .ok_or_else(|| "No app folder".to_string());
+    }
+    app.path().app_local_data_dir().map_err(|e| e.to_string())
+}
+
+fn portable() -> bool {
+    std::env::args_os().any(|a| a == "--portable")
+}
+pub fn number() -> u128 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_micros()
+}
+
+pub fn file(p: &Path, b: &[u8]) -> Result<(), String> {
+    let mut f = fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(p)
+        .map_err(|e| e.to_string())?;
+    f.write_all(b)
+        .and_then(|_| f.sync_all())
+        .map_err(|e| e.to_string())
+}
+
+fn store(base: &Path, data: &[u8]) -> Result<PathBuf, String> {
+    if !(24..=192 * 1024 * 1024).contains(&data.len()) {
+        return Err("Video size outside preview limits.".into());
+    }
+    let n = u32::from_le_bytes(data[..4].try_into().unwrap()) as usize;
+    if n > 1024 * 1024 || n + 16 > data.len() {
+        return Err("Invalid header".into());
+    }
+    let info: Info = serde_json::from_slice(&data[4..4 + n]).map_err(|e| e.to_string())?;
+    let mp4 = &data[4 + n..];
+    if !info.vtt.starts_with("WEBVTT") || &mp4[4..8] != b"ftyp" {
+        return Err("Invalid movie or captions".into());
+    }
+    let title: String = info
+        .title
+        .chars()
+        .filter(|c| c.is_alphanumeric() || " -_".contains(*c))
+        .take(48)
+        .collect();
+    let name = format!("Lesson {} {}", title.trim(), number());
+    fs::create_dir_all(base).map_err(|e| e.to_string())?;
+    let dir = base.join(&name);
+    let stage = base.join(format!(".writing-{}", number()));
+    fs::create_dir(&stage).map_err(|e| e.to_string())?;
+    let result = (|| {
+        file(&stage.join("Lesson.vtt"), info.vtt.as_bytes())?;
+        file(&stage.join("Lesson.txt"), info.transcript.as_bytes())?;
+        file(&stage.join("Lesson.mp4"), mp4)?;
+        fs::rename(&stage, &dir).map_err(|e| e.to_string())?;
+        Ok(dir)
+    })();
+    if result.is_err() {
+        let _ = fs::remove_dir_all(stage);
+    }
+    result
+}
+
+#[tauri::command]
+pub fn save_video(
+    app: AppHandle,
+    request: Request<'_>,
+    last: tauri::State<'_, Latest>,
+) -> Result<String, String> {
+    let InvokeBody::Raw(data) = request.body() else {
+        return Err("Missing video".into());
+    };
+    let base = exports(&app)?;
+    let dir =
+        store(&base, data).map_err(|e| format!("Could not save in {}. {e}", base.display()))?;
+    *last.0.lock().map_err(|_| "Saved video unavailable")? = Some(dir.clone());
+    Ok(dir.to_string_lossy().into_owned())
+}
+
+#[tauri::command]
+pub fn show_export(movie: bool, last: tauri::State<'_, Latest>) -> Result<(), String> {
+    let dir = last
+        .0
+        .lock()
+        .map_err(|_| "Saved video unavailable")?
+        .clone()
+        .ok_or("Save a video first.")?;
+    let target = if movie { dir.join("Lesson.mp4") } else { dir };
+    #[cfg(windows)]
+    let program = PathBuf::from(std::env::var_os("SystemRoot").ok_or("No Windows folder")?)
+        .join("explorer.exe");
+    #[cfg(target_os = "macos")]
+    let program = "/usr/bin/open";
+    #[cfg(all(not(windows), not(target_os = "macos")))]
+    let program = "xdg-open";
+    std::process::Command::new(program)
+        .arg(target)
+        .spawn()
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn narrate(text: String) -> Result<tauri::ipc::Response, String> {
+    let data = tauri::async_runtime::spawn_blocking(move || crate::voice::read(text))
+        .await
+        .map_err(|e| e.to_string())??;
+    Ok(tauri::ipc::Response::new(data))
+}
+
+pub fn exports(app: &AppHandle) -> Result<PathBuf, String> {
+    let base = if portable() {
+        root(app)?.join("Exports")
+    } else {
+        app.path()
+            .video_dir()
+            .unwrap_or(root(app)?)
+            .join("OpenStage Explainer")
+    };
+    Ok(base)
+}

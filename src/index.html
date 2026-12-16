@@ -1,82 +1,107 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <link rel="icon" href="icon.svg">
-  <title>OpenStage Explainer • Build 01</title>
-  <link rel="stylesheet" href="style.css">
-  <script type="module" src="app.js"></script>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="icon.svg"><title>OpenStage Explainer • Build 10</title>
+  <link rel="stylesheet" href="style.css"><link rel="stylesheet" href="studio.css">
+  <script type="module" src="studio.js"></script>
 </head>
 <body>
 <header>
   <img src="icon.svg" width="40" height="40" alt="">
-  <strong>OpenStage <span>Explainer</span></strong>
-  <small>BUILD 01</small>
+  <strong>OpenStage <span>Explainer</span></strong><small>BUILD 10</small>
   <div class="local">Local only</div>
 </header>
 <main>
-  <div class="heading">
-    <div><div class="eyebrow">SAMPLE LESSON</div><h1>Active listening</h1></div>
-    <button id="reset" title="Reset title, playback and preferences">Reset sample</button>
-  </div>
-  <div class="workspace">
-    <section aria-label="Animated lesson preview">
-      <div id="stage">
-        <svg id="board" viewBox="0 0 960 540" role="img" aria-labelledby="summary">
-          <title id="summary">Two speech bubbles connect as a listener repeats a concern.</title>
-          <defs>
-            <pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse">
-              <circle cx="8" cy="8" r="1.3" fill="#dad9cd"/>
-            </pattern>
-          </defs>
-          <rect fill="#fffcf3" width="960" height="540"/>
-          <rect width="960" height="540" fill="url(#dots)" opacity=".64"/>
-          <g text-anchor="middle" fill="#12263b">
-            <text x="480" y="92" id="sceneTitle" font-weight="750" font-size="55">Active listening</text>
-            <path d="M366 115 Q481 106 594 116" fill="none" stroke="#38db91" stroke-width="9" stroke-linecap="round"/>
-            <g id="left">
-              <path d="M163 185h117q41 0 41 41v58q0 40-41 40h-76l-49 32 6-33q-39 0-39-39v-58q0-41 41-41z" fill="#80f4bd" stroke="#112b40" stroke-width="6" stroke-linejoin="round"/>
-              <path d="M174 247v14m18-30v46m19-61v77m20-56v35m19-48v61m19-41v21" stroke="#112b40" stroke-width="10" stroke-linecap="round"/>
-              <text x="221" y="404" font-size="36" font-weight="700">Listen</text>
-            </g>
-            <g stroke="#12263b" fill="none" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">
-              <path id="curve" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"/>
-              <path id="point" d="M560 240l38 8-1-39" opacity="0"/>
-            </g>
-            <g id="right">
-              <path d="M680 185h117q41 0 41 41v58q0 39-39 39l6 33-49-32h-76q-41 0-41-40v-58q0-41 41-41z" fill="#ffc95b" stroke="#112b40" stroke-width="6" stroke-linejoin="round"/>
-              <path d="M694 235h89m-89 23h89m-89 23h54" stroke="#112b40" stroke-width="9" stroke-linecap="round"/>
-              <text x="739" y="404" font-size="36" font-weight="700">Repeat</text>
-            </g>
-          </g>
-        </svg>
-        <div id="caption" hidden></div>
-        <div id="example" hidden></div>
-      </div>
-      <div class="controls">
-        <button id="play" class="primary" disabled>Play</button>
-        <button id="restart" aria-label="Return to start" title="Return to start">
-          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M4 4h2v16H4zm15 0L7 12l12 8z"/></svg>
-        </button>
-        <output id="now" aria-live="off">0:00</output>
-        <input id="seek" type="range" min="0" max="15000" value="0" step="1" aria-label="Playback position">
-        <span>0:15</span>
-        <button id="cc" aria-label="Captions" aria-pressed="true" title="Captions">CC</button>
-        <button id="mute" aria-label="Mute" aria-pressed="false" title="Mute sound">Mute</button>
-      </div>
-      <audio id="voice" preload="auto"></audio>
+  <div id="home">
+    <div class="eyebrow">NEW LESSON</div>
+    <h1>What would you like to explain?</h1>
+    <p>Paste your words. Explainer will add a voice, pictures and captions on this computer.</p>
+    <section class="write">
+      <div class="row"><label for="script">Your script</label><button id="try">Try a sample</button></div>
+      <textarea id="script" maxlength="15000" placeholder="Paste your lesson here, or try a sample."></textarea>
+      <div class="row"><span id="count">0 words</span><label class="small"><input id="columns" type="checkbox"> Two columns (visual | narration)</label></div>
+      <div class="row"><a href="./sample.html">Watch a 15-second example</a><button class="primary" id="make">Make my video</button></div>
     </section>
-    <aside>
-      <label for="title">Video title</label>
-      <input id="title" maxlength="32" value="Active listening" autocomplete="off">
-      <h2>Scene cues</h2>
-      <p>Choose a line to jump to it.</p>
-      <div id="steps"></div>
-      <p id="notes">The arrow starts on “repeat” at 0:04.</p>
-    </aside>
+    <div class="row projects"><h2>Recent projects</h2><button id="import">Open a project</button><input type="file" hidden id="file" accept=".osexplain"></div><div id="recent"></div>
   </div>
-  <div id="status" role="status">Loading the sample…</div>
+  <div id="edit" hidden>
+    <div class="heading">
+      <button id="back">All lessons</button>
+      <input id="name" aria-label="Lesson title" maxlength="58">
+      <button id="mode" aria-pressed="false" title="Switch between Beginner and Advanced">Beginner ▾</button>
+      <button id="undo" disabled>Undo</button>
+      <button id="save" class="primary">Save video</button>
+    </div>
+    <div class="workspace">
+      <div>
+        <section>
+          <canvas id="board" width="1280" height="720" role="img" aria-label="Preview of your lesson"></canvas>
+          <div class="controls">
+            <button class="primary" id="play">Play</button>
+            <button id="start" title="Return to start" aria-label="Return to start">↤</button>
+            <output id="now" aria-live="off">0:00</output>
+            <input id="seek" type="range" min="0" max="1" value="0" step="10" aria-label="Playback position">
+            <span id="total">0:00</span>
+            <button id="cc" aria-label="Captions" aria-pressed="true">CC</button>
+            <button id="mute" aria-pressed="false">Mute</button>
+          </div>
+        </section>
+        <div class="row settings">
+          <label class="small"><input id="burn" type="checkbox" checked> Show captions in video</label>
+          <label class="small">Style <select id="style"><option>Paper</option><option>Night</option><option>Chalk</option></select></label>
+          <button id="copy" title="Save an editable project with narration">Save project copy</button>
+          <button id="previous" title="Go back to the previous saved version">Previous save</button>
+        </div>
+        <div id="advanced" hidden>
+          <div class="row"><label class="small">Frame <select id="aspect"><option value="wide">16:9 landscape</option><option value="square">1:1 square</option><option value="tall">9:16 portrait</option></select></label>
+          <label class="small">Motion <select id="motion"><option value="draw">Draw</option><option value="still">Reduced motion</option><option value="zoom">Slow zoom</option></select></label>
+          <label class="small">Fade <input id="fade" type="checkbox"></label></div>
+          <div id="timeline" aria-label="Scene timeline"></div>
+          <p>Choose a scene, then Edit scene to time the graphic and adjust narration.</p>
+        </div>
+        <div class="row" id="saved" hidden><button id="open">Play video</button><button id="folder">Show in folder</button></div>
+        <details id="notes" hidden><summary>Visual notes without narration</summary><p></p></details>
+      </div>
+      <aside>
+       <div class="row"><h2>Scenes</h2><span id="sceneCount"></span></div>
+       <div id="steps"></div>
+       <div id="tools">
+        <button id="change">Edit scene</button><button id="listen">Listen</button>
+        <button id="up" aria-label="Move scene up">↑</button><button id="down" aria-label="Move scene down">↓</button>
+       </div>
+      </aside>
+    </div>
+  </div>
+  <div id="activity" class="row"><p id="status" role="status"></p><button id="cancel" hidden>Cancel</button></div>
+  <audio id="voice" preload="auto"></audio>
+  <dialog id="dialog">
+    <h2>Edit scene</h2>
+    <label for="words">Spoken words</label>
+    <textarea id="words" maxlength="240"></textarea>
+    <label for="art">Picture</label><select id="art"></select>
+    <div class="row pictureTools"><button id="choosePic">Use my picture</button><input id="pic" type="file" hidden accept="image/jpeg,image/png,image/webp"><span id="picName"></span></div>
+    <input id="credit" maxlength="80" hidden aria-label="Picture credit" placeholder="Picture credit (optional)">
+    <label for="heading">On-screen words</label><input id="heading" maxlength="45">
+    <details id="audioOptions">
+      <summary>My voice and captions</summary>
+      <div class="row"><button id="record">Record my voice</button><button id="upload">Import audio</button><input type="file" hidden id="sound" accept="audio/wav,audio/mpeg,audio/mp4,.m4a,.mp3,.wav"></div>
+      <p id="takeNote"></p>
+      <label for="correction">Caption only</label><input id="correction" maxlength="240" placeholder="Use the spoken words">
+    </details>
+    <div id="fine" hidden>
+      <div class="row"><label>Volume <input type="range" id="gain" min="0" max="1.5" step="0.05"></label>
+      <label>Hold after speech <select id="hold"><option value="0">Normal</option><option value="500">+ 0.5 s</option><option value="1000">+ 1 s</option><option value="2000">+ 2 s</option></select></label></div>
+      <label class="small"><input type="checkbox" id="locked"> Lock scene length</label>
+      <label>Start drawing at <select id="anchor"></select></label>
+      <label>Fine timing in seconds <input id="shift" type="number" min="-3" max="3" step="0.05" value="0"></label>
+      <label class="small">Layer order <select id="layer"><option value="picture">Picture first</option><option value="words">Words first</option></select></label>
+      <p id="markers"></p>
+    </div>
+    <div id="takeTools"><button id="testVoice">Listen to changes</button><button id="restore">Restore original</button></div>
+    <p id="help" role="status"></p>
+    <div class="row"><button id="dismiss">Cancel</button><button class="primary" id="apply">Use changes</button></div>
+  </dialog>
 </main>
 </body>
 </html>

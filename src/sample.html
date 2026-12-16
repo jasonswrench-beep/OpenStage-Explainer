@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="icon.svg">
+  <title>OpenStage Explainer • Build 10</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+<header>
+  <img src="icon.svg" width="40" height="40" alt="">
+  <strong>OpenStage <span>Explainer</span></strong>
+  <small>BUILD 10</small>
+  <a class="local" href="./index.html">Create a lesson</a>
+</header>
+<main>
+  <div class="heading">
+    <div><div class="eyebrow">SAMPLE LESSON</div><h1>Active listening</h1></div>
+    <button id="reset" title="Reset title, playback and preferences">Reset sample</button>
+  </div>
+  <div class="workspace">
+    <section aria-label="Animated lesson preview">
+      <div id="stage">
+        <canvas id="board" width="1280" height="720" role="img" aria-label="Active listening lesson"></canvas>
+        <span id="caption" class="sr-only"></span>
+      </div>
+      <div class="controls">
+        <button id="play" class="primary" disabled>Play</button>
+        <button id="restart" aria-label="Return to start" title="Return to start">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M4 4h2v16H4zm15 0L7 12l12 8z"/></svg>
+        </button>
+        <output id="now" aria-live="off">0:00</output>
+        <input id="seek" type="range" min="0" max="15000" value="0" step="1" aria-label="Playback position">
+        <span>0:15</span>
+        <button id="cc" aria-label="Captions" aria-pressed="true" title="Captions">CC</button>
+        <button id="mute" aria-label="Mute" aria-pressed="false" title="Mute sound">Mute</button>
+      </div>
+      <audio id="voice" preload="auto"></audio>
+    </section>
+    <aside>
+      <label for="title">Video title</label>
+      <input id="title" maxlength="32" value="Active listening" autocomplete="off">
+      <h2>Scene cues</h2>
+      <p>Choose a line to jump to it.</p>
+      <div id="steps"></div>
+      <p id="notes">The arrow starts on “repeat” at 0:04.</p>
+    </aside>
+  </div>
+  <div id="actions">
+    <button class="primary" id="save" disabled>Save video</button>
+    <label><input type="checkbox" id="burn" checked> Show captions in the video</label>
+    <button id="cancel" hidden>Cancel</button>
+    <button id="open" hidden>Play video</button><button id="folder" hidden>Show in folder</button>
+  </div>
+  <div id="status" role="status">Loading the sample…</div>
+</main>
+</body>
+</html>
+

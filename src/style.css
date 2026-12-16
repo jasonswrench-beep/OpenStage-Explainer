@@ -17,8 +17,6 @@ section,aside{background:white;border:1px solid var(--edge);border-radius:16px;b
 section{overflow:hidden}
 #stage{position:relative;aspect-ratio:16/9;background:#fffcf3;container-type:inline-size}
 #board{display:block;width:100%}
-#caption,#example{position:absolute;bottom:6%;left:50%;transform:translateX(-50%);text-align:center;white-space:nowrap;padding:.2em .64em;font-weight:600;border-radius:.28em;font-size:3.5cqw;color:white;background:#102037}
-#example{color:#124436;background:#d3f7e7;font-size:3.25cqw}
 .controls{padding:16px;gap:10px;border-top:1px solid var(--edge);font-size:14px;font-variant-numeric:tabular-nums}
 button,input{font:inherit;color:inherit}
 button{justify-content:center;cursor:pointer;background:white;border:1px solid var(--edge);border-radius:9px;font-weight:600;min-height:39px;padding:6px 12px;font-size:14px}
@@ -44,3 +42,11 @@ p,#status{font-size:14px;color:#4b6073;margin:4px 0 12px}
 @media(max-height:690px),(max-width:1000px){header{padding-block:7px}main{margin-top:12px}.heading{margin-bottom:12px}.workspace{gap:14px}aside{padding:14px}.controls{padding:10px;gap:5px}#steps button{padding:7px 8px}#notes,h2{margin-top:12px}#notes{padding-top:8px}}
 @media(max-width:810px){.workspace{grid-template-columns:1fr}header small{display:none}}
 @media(max-width:530px){.controls{flex-wrap:wrap}header strong{font-size:16px}.local{font-size:11px}#seek{order:1;flex-basis:100%}}
+
+[hidden]{display:none!important}
+.sr-only{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+#actions{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:14px}
+#actions label{font-size:14px;font-weight:500}
+#burn{accent-color:#08715c}
+#status{overflow-wrap:anywhere}
+header a.local{color:white}

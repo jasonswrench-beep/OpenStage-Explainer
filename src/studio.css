@@ -1,0 +1,68 @@
+a{color:#086551;font-weight:600;text-underline-offset:3px;font-size:14px}
+header a.local{color:white}
+#home{max-width:810px;margin:0 auto}
+#home>p{font-size:16px;margin:10px 0 22px}
+#home h1{font-size:clamp(27px,3vw,38px)}
+.write{padding:20px 24px}
+.row,#tools,#takeTools,.settings{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.row>h2,dialog h2,#status{margin:0}
+textarea,select,#name,#heading{font:inherit;color:inherit;background:white;border:1px solid #b7c7cf;border-radius:10px;padding:10px 12px}
+textarea{display:block;resize:vertical;width:100%;margin:12px 0;line-height:1.6}
+#script{height:clamp(135px,25vh,330px);min-height:100px;font-size:17px;background:#fcfdfd}
+#count,.small,#sceneCount{font-size:14px;color:#425866;font-weight:500}
+.write>.row:last-child{border-top:1px solid #dce4e8;padding-top:16px;margin-top:17px}
+input[type=checkbox]{accent-color:#08715c;vertical-align:middle;width:17px;height:17px}
+#make,#save,#apply{background:#056554;font-size:16px;padding:10px 21px}
+#make:hover,#save:hover,#apply:hover{background:#094338}
+#recent{display:grid;grid-template-columns:repeat(auto-fit,minmax(232px,1fr));gap:9px;margin-top:10px}
+#recent button{flex-direction:column;align-items:flex-start;padding:12px 16px;text-align:left;min-height:62px;gap:4px;overflow-wrap:anywhere}
+#recent small{font-weight:400;color:#436070}
+#activity{margin-top:14px;border-radius:9px;padding:4px;flex-wrap:nowrap}
+#activity.busy{background:#dff8ec;padding:10px 14px}
+#status{color:#235066}
+#status.problem,#help{color:#962538}
+.heading{display:flex;gap:12px;margin-bottom:15px}
+#name{flex:1;min-width:70px;font-weight:650;background:#ffffffc7}
+#edit .workspace{grid-template-columns:minmax(0,1fr) clamp(270px,29vw,380px);gap:18px}
+aside{padding:16px}
+#steps{max-height:clamp(235px,47vh,570px);overflow:auto;padding:3px;margin:10px -3px;scrollbar-gutter:stable}
+#steps button{align-items:flex-start;text-align:left;display:flex;overflow-wrap:anywhere;width:100%;min-height:42px}
+#steps button span{min-width:30px}
+#steps button span:last-child{color:inherit;font-size:14px;font-weight:600;line-height:1.33}
+#tools{border-top:1px solid #dae3e8;padding-top:11px;gap:5px}
+#tools button{padding-inline:9px}
+.settings,#saved{margin-top:12px}
+#saved{justify-content:flex-start}
+#previous{min-height:34px;padding:5px 10px}
+.settings select{padding:6px}
+dialog{width:min(490px,94vw);border:0;border-radius:15px;padding:23px;color:#102037}
+dialog::backdrop{background:#10203788}
+dialog label{display:block;font-size:14px;margin:14px 0 5px}
+dialog select,#heading{width:100%}
+#words{height:105px;margin:4px 0}
+#takeTools{margin:14px 0}
+#help{min-height:19px}
+@media(max-height:700px){#home>p{margin:5px 0 10px}.write{padding:12px 18px}.write>.row:last-child{margin-top:8px;padding-top:9px}#steps{max-height:39vh}}
+@media(max-width:810px){#edit .workspace{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+
+.projects{margin:20px 0 6px}.projects h2{margin:0}
+#activity.busy{position:sticky;bottom:10px;z-index:1}
+.settings{gap:6px}.settings button{padding:5px 9px;font-size:13px}
+#advanced{margin-top:12px;background:white;padding:14px;border-radius:10px}
+#timeline{display:flex;gap:3px;overflow-x:auto;margin:14px 0 6px}
+#timeline button{min-width:28px;background:#d5f5e5;padding:3px;min-height:31px}
+#timeline button[aria-current=true]{background:#085646;color:white}
+#board{max-height:54vh;width:100%;height:auto;object-fit:contain;background:#e1e9ed}
+dialog{max-height:90vh;overflow-y:auto}
+#fine,details{border-top:1px solid #dae2e6;margin-top:12px;padding:10px 0}
+details summary{cursor:pointer;color:#08644f;font-weight:600}
+details .row{margin-top:10px}
+#fine select{padding:5px}
+#fine input[type=range]{max-width:115px}
+#credit,#correction{width:100%;padding:8px;border:1px solid #b7c7cf;border-radius:8px}
+#record[aria-pressed=true]{background:#8c2443;color:white}
+#words{height:82px}
+#mode{min-width:107px}
+@media(max-width:970px){.heading{gap:6px}.heading button{padding:5px 9px}.settings label{font-size:13px}}
+.pictureTools{margin:8px 0;font-size:13px;color:#086551}#shift{width:84px;padding:4px}
