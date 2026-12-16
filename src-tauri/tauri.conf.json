@@ -1,0 +1,48 @@
+{
+  "productName": "OpenStage Explainer",
+  "version": "0.1.0",
+  "identifier": "com.openstageauthor.explainer",
+  "build": {
+    "frontendDist": "../dist",
+    "beforeBuildCommand": "npm run build"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "title": "OpenStage Explainer • Build 01",
+        "width": 1140,
+        "height": 755,
+        "minWidth": 850,
+        "minHeight": 600,
+        "center": true
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self' ipc: http://ipc.localhost; object-src 'none'; base-uri 'none'; frame-src 'none'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "nsis",
+      "app"
+    ],
+    "icon": [
+      "../docs/Explainer_Brand/PNG/32x32.png",
+      "../docs/Explainer_Brand/PNG/128x128.png",
+      "../docs/Explainer_Brand/OpenStage_Explainer_Icon.icns",
+      "../docs/Explainer_Brand/OpenStage_Explainer_Icon.ico"
+    ],
+    "windows": {
+      "nsis": {
+        "installerIcon": "../docs/Explainer_Brand/OpenStage_Explainer_Icon.ico",
+        "uninstallerIcon": "../docs/Explainer_Brand/OpenStage_Explainer_Icon.ico",
+        "installMode": "currentUser"
+      },
+      "webviewInstallMode": {
+        "type": "skip"
+      }
+    }
+  }
+}

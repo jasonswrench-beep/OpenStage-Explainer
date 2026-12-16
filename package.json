@@ -1,0 +1,21 @@
+{
+  "name": "openstage-explainer",
+  "version": "0.1.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "build": "tsc && node scripts/stage.mjs",
+    "test": "npm run build && node --test tests/*.test.mjs",
+    "desktop": "tauri build --no-bundle",
+    "installer": "tauri build --bundles nsis",
+    "mac": "tauri build --bundles app"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.13.0",
+    "typescript": "5.9.3"
+  }
+}

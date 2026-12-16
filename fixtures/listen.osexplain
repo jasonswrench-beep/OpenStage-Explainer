@@ -1,0 +1,53 @@
+{
+  "format": "osexplain-fixture/1",
+  "id": "listen-01",
+  "title": "Active listening",
+  "fps": 30,
+  "durationMs": 15000,
+  "audio": "listen.wav",
+  "script": "Listen first. Then repeat the concern.",
+  "marker": {
+    "word": "repeat",
+    "ms": 4000
+  },
+  "arrow": {
+    "start": 4000,
+    "end": 5100,
+    "path": "M 362 248 C 427 166 533 166 598 248"
+  },
+  "captions": [
+    {
+      "start": 1000,
+      "end": 2650,
+      "text": "Listen first."
+    },
+    {
+      "start": 3350,
+      "end": 5900,
+      "text": "Then repeat the concern."
+    }
+  ],
+  "steps": [
+    {
+      "ms": 1000,
+      "label": "Listen first."
+    },
+    {
+      "ms": 4000,
+      "label": "Then repeat the concern."
+    },
+    {
+      "ms": 7000,
+      "label": "Read the example."
+    },
+    {
+      "ms": 10000,
+      "label": "Reflect it back."
+    }
+  ],
+  "example": [
+    "“I’m running out of time.”",
+    "“You’re worried about the deadline.”"
+  ],
+  "audioSha256": "534aadbf05bf611c900b40aa8d29a53e3ca0ca6545fd8941e792420f189f388a"
+}
