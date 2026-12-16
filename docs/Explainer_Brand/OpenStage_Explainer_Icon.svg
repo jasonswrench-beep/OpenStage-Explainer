@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" role="img" aria-labelledby="explainerTitle explainerDesc">
+  <title id="explainerTitle">OpenStage Explainer</title>
+  <desc id="explainerDesc">A spring green speech bubble enclosing a play triangle on a rounded navy tile.</desc>
+  <defs>
+    <linearGradient id="explainerNavy" x1="0" y1="0" x2="768" y2="1024" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#102037"/><stop offset="1" stop-color="#0B172A"/></linearGradient>
+    <linearGradient id="explainerGreen" x1="180" y1="160" x2="844" y2="900" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#65F6AD"/><stop offset="1" stop-color="#21DC87"/></linearGradient>
+  </defs>
+  <rect id="Tile" width="1024" height="1024" rx="164" fill="url(#explainerNavy)"/>
+  <g id="Symbol" stroke="url(#explainerGreen)" stroke-width="50" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path id="Speech_Bubble" d="M344 224 H680 C774 224 850 300 850 394 V544 C850 638 774 714 680 714 H386 Q372 714 361 721 L230 809 L258 691 C207 661 174 607 174 544 V394 C174 300 250 224 344 224 Z"/>
+    <path id="Play" d="M420 374 Q420 338 451 356 L616 451 Q647 469 616 487 L451 582 Q420 600 420 564 Z"/>
+  </g>
+</svg>
