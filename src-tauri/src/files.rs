@@ -129,10 +129,21 @@ pub fn show_export(movie: bool, last: tauri::State<'_, Latest>) -> Result<(), St
 }
 
 #[tauri::command]
-pub async fn narrate(text: String) -> Result<tauri::ipc::Response, String> {
-    let data = tauri::async_runtime::spawn_blocking(move || crate::voice::read(text))
+pub async fn voices() -> Result<Vec<(String, String, String)>, String> {
+    tauri::async_runtime::spawn_blocking(crate::voice::available)
         .await
-        .map_err(|e| e.to_string())??;
+        .map_err(|e| e.to_string())?
+}
+#[tauri::command]
+pub async fn narrate(
+    text: String,
+    voice_id: Option<String>,
+    pace: Option<f64>,
+) -> Result<tauri::ipc::Response, String> {
+    let data =
+        tauri::async_runtime::spawn_blocking(move || crate::voice::read(text, voice_id, pace))
+            .await
+            .map_err(|e| e.to_string())??;
     Ok(tauri::ipc::Response::new(data))
 }
 

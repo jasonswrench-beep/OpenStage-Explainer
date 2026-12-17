@@ -1,10 +1,13 @@
 import type {Cue} from "./export.js";
-export const icons=["Speech","Clock","Listen","Check","Question","Steps","Compare","Text","Conversation","Presenter","Arrow"] as const;
+export const icons=["Speech","Clock","Listen","Check","Question","Steps","Compare","Text","Conversation","Presenter","Arrow",
+  "Sun","Cloud","Rain","Water","Ocean","Plant","Earth","Energy","Lab","Atom","Magnet","Thermometer",
+  "Book","Pencil","School","Idea","Search","Target","Puzzle","Calculator","Chart","Calendar",
+  "Computer","Email","Phone","Lock","Folder","Video","Microphone","Map","Home","Heart","Money","Team","Feedback"] as const;
 export type Icon=typeof icons[number];
 export type Card={
   id:string; text:string; original:string; art:Icon; originalArt:Icon;
   heading:string; visual:string; wordIds:string[]; take?:string;
-  shift?:number; image?:string; credit?:string; gain?:number; hold?:number; locked?:boolean; anchor?:number; layer?:"picture"|"words";
+  voiceId?:string; pace?:number; shift?:number; image?:string; credit?:string; gain?:number; hold?:number; locked?:boolean; anchor?:number; layer?:"picture"|"words";
   marks?:number[]; speechMs?:number; caption?:string; ms?:number; origin?:"device"|"recording"|"import";
 };
 export type Project={
@@ -32,39 +35,105 @@ export function groups(words:string, maxChars:number, maxWords:number) {
 }
 export function picture(text:string):Icon {
   const direct=icons.find(i=>i.toLowerCase()===text.trim().toLowerCase()); if(direct)return direct;
-  const rules:[RegExp,Icon][]=[
-    [/talk to|dialogue|conversation|two speakers/i,"Conversation"],
-    [/\blisten|hear |sound |audio/i,"Listen"],
-    [/\bparaphras|\brepeat|\bconvers|\bspeak|\bcoworker|\bsay\b/i,"Speech"],
-    [/\bagree|\bcheck|\bconfirm|\bcomplete|\bcorrect/i,"Check"],
-    [/\bcompar|\bversus|\bwhereas|\bhowever|\binstead/i,"Compare"],
-    [/\btime|\bdeadline|\bdate|\bminute|\bschedule|\bwait|\bpause/i,"Clock"],
-    [/\bstep|\bfirst|\bsecond|\bthird|\bprocess/i,"Steps"],
-    [/\?|\bask\b|\bquestion/i,"Question"]
-  ];
-  return rules.find(([re])=>re.test(text))?.[1]??"Text";
+  return subjects.find(([re])=>re.test(text))?.[1]??"Text";
 }
-function headline(text:string) {
-  const clean=text.trim().replace(/^["“”]+|[.!,;:"“”]+$/gu,"");
-  const rules:[RegExp,string][]=[
-    [/nobody told me.*deadline/i,"The deadline changed"],
-    [/before you defend/i,"Try three steps"],
-    [/let the other person finish/i,"Let them finish"],
-    [/planned around.*deadline/i,"The original deadline"],
-    [/correct you/i,"Give them a chance to respond"],
-    [/calendar update/i,"Would an update help?"],
-    [/before making a promise/i,"Wait for an answer"],
-    [/imagine.*coworker/i,"Take their perspective"],
-    [/more willing to speak/i,"What would help you speak up?"],
-    [/listen, paraphrase/i,"Listen, paraphrase, agree"]
+// Specific topics win over incidental words such as "first" or "time".
+export const subjects:[RegExp,Icon][]=[
+ [/\b(conversation|coworker|dialogue|interview)/i,"Conversation"],
+ [/\b(paraphras|rephrase|repeat back)/i,"Speech"],
+ [/\b(listen|hear\b|heard\b|sound\b|audio\b)/i,"Listen"],
+ [/\b(agree|confirm|complete|checklist)/i,"Check"],
+ [/\b(evaporat)/i,"Water"],
+ [/\b(sun|solar|daylight)/i,"Sun"],
+ [/\b(weather|precipitat|rain|snow|hail\b|storm)/i,"Rain"],
+ [/\b(condens|cloud|fog\b)/i,"Cloud"],
+ [/\b(evaporat|vapor|vapour|water cycle|droplet|water\b|hydration)/i,"Water"],
+ [/\b(ocean|lake|river|sea\b|wave|tide|stream)/i,"Ocean"],
+ [/\b(plant|photosynth|sprout|root\b|roots|seed|leaf|leaves|garden|tree\b)/i,"Plant"],
+ [/\b(temperature|thermometer|fever|celsius|fahrenheit|heat\b)/i,"Thermometer"],
+ [/\b(earth|planet|global|climate|world)/i,"Earth"],
+ [/\b(magnet|poles\b)/i,"Magnet"],
+ [/\b(atom|electron|proton|neutron|molecule)/i,"Atom"],
+ [/\b(lab\b|laborator|experiment|chemic|reaction|flask)/i,"Lab"],
+ [/\b(energy|batter|electric|power\b|charge)/i,"Energy"],
+ [/\b(password|privacy|private|protect|lock|secure|security|confidential)/i,"Lock"],
+ [/\b(e-?mail|inbox|sender|subject line|mailbox|message)/i,"Email"],
+ [/\b(phone|call\b|mobile|texting)/i,"Phone"],
+ [/\b(folder|files?\b|document|organize|archive)/i,"Folder"],
+ [/\b(video|movie|film|watch\b)/i,"Video"],
+ [/\b(microphone|podcast|record|voice\b)/i,"Microphone"],
+ [/\b(computer|laptop|desktop|software|online|browser|website|screen|click\b)/i,"Computer"],
+ [/\b(calendar|schedule|appointment|meeting|due date)/i,"Calendar"],
+ [/\b(time|deadline|date\b|minute|seconds\b|wait\b|pause\b|clock)/i,"Clock"],
+ [/\b(feedback|suggestion|comment|coaching)/i,"Feedback"],
+ [/\b(team|group|together|collaborat|partner|classmates|colleagues)/i,"Team"],
+ [/\b(talk to|dialogue|conversation|two speakers|coworker|discuss|interview)/i,"Conversation"],
+ [/\b(present|speech|audience|teacher|instructor|trainer|teach\b|explain)/i,"Presenter"],
+ [/\b(repeat|convers|speak|say\b|said|tell\b|talk\b|respond)/i,"Speech"],
+ [/\b(school|campus|college|university|classroom)/i,"School"],
+ [/\b(book|read|chapter|library|novel|literacy|citation)/i,"Book"],
+ [/\b(write|writing|pencil|essay|draft|edit\b|notes\b|revise)/i,"Pencil"],
+ [/\b(money|coin|cost|budget|dollar|saving|price|spend|pay\b)/i,"Money"],
+ [/\b(compar|versus|contrast)/i,"Compare"],
+ [/\b(find|research|search|investigat|evidence|look for|source|inspect)/i,"Search"],
+ [/\b(idea|creativ|brainstorm|invent|innovation|think\b)/i,"Idea"],
+ [/\b(goal|target|objective|purpose|aim\b)/i,"Target"],
+ [/\b(puzzle|solution|problem|solve|fit together)/i,"Puzzle"],
+ [/\b(chart|graph|statistic|data\b|trend|percent|increase|growth)/i,"Chart"],
+ [/\b(math|sum\b|add\b|subtract|multipli|divide|calculat|number|fraction)/i,"Calculator"],
+ [/\b(map|place|route|travel|location|direction|destination)/i,"Map"],
+ [/\b(house\b|home\b|family|housing)/i,"Home"],
+ [/\b(heart|wellbeing|health|care\b|empathy|kindness|emotion)/i,"Heart"],
+ [/\b(check|verify|review|done\b|finish|success)/i,"Check"],
+ [/\b(compar|versus|whereas|however|instead|difference|contrast)/i,"Compare"],
+ [/\b(arrow|next\b|forward|move\b)/i,"Arrow"],
+ [/\b(step|first|second|third|process)/i,"Steps"],
+ [/\?|\bask\b|\bquestion/i,"Question"]
+];
+export function headline(text:string) {
+  const clean=text.trim().replace(/^["“]+|[.!,;:"”]+$/gu,"");
+  if(clean.length<=17)return clean;
+  if(clean.length<=45&&clean.includes(",")&&/\band\b/i.test(clean))return clean;
+  const sensitive=/\b(no|never|unless|only|without|avoid|not|except|until|if|before|after)\b|n['’]t\b/i;
+  if(sensitive.test(clean))return clean.length<=45?clean:"Keep in mind";
+  const keyTerms:[RegExp,string][]=[
+    [/\bevaporat/i,"Evaporation"],[/\bcondens/i,"Condensation"],[/\bprecipitat/i,"Precipitation"],
+    [/\bphotosynth/i,"Photosynthesis"],[/\bwater cycle/i,"The water cycle"],
+    [/\bparaphras/i,"Paraphrase"],[/\bactive listening/i,"Active listening"],
+    [/\b(trustworthy|credible|reliable) sources?\b/i,"Source credibility"]
   ];
-  if(clean.length<=42)return clean;
-  const special=rules.find(([re])=>re.test(clean));
-  if(special)return special[1];
-  const clause=clean.split(/[,;:] | (?:because|when|before|while|so that) /i).find(s=>s.length>=10&&s.length<=40);
-  if(clause)return clause;
-  const summary=groups(clean,38,6)[0]||clean.slice(0,38);
-  return summary.replace(/\s+(?:a|an|the|of|in|to|and|or|for|on|with|as|you|is|that)$/i,"")+"…";
+  const term=keyTerms.find(([re])=>re.test(clean));
+  if(term&&!clean.endsWith("?")&&!clean.includes(","))return term[1];
+  const title=(s:string)=>s[0].toUpperCase()+s.slice(1);
+  const prefix=clean.match(/^(?:(?:first|second|third|next|then|finally),? )?(start|give|find|check|read|listen|compare|ask|look|try|explain|write|repeat|choose|save|use|open|share|agree|identify|review|revise|set|test|search|present|make|take|record|discuss|practice|describe|invite|notice|collect|keep|offer|tell|teach|pause|wait|talk|show|watch|create|define|name|draw|consider|pick|send)\b/i);
+  if(prefix){
+    const action=clean.slice(prefix[0].length-prefix[1].length);
+    const object=action.match(/^(?:listen|ask|wait|look|search) (?:for|to) (?:(?:a|the|an|your) )?[\p{L}’-]+(?= (?:on|you|they|that|in|before|while|from|and|about)\b)/iu);
+    if(object&&object[0].length<=36)return title(object[0]);
+    const core=action.split(/[,;:] | (?:so|because|instead|for example|when|while|that|using|from|during|with|by|and|where|at|about|into|in|on|of|to|for) /i)[0];
+    if(core.length<=38&&core.split(" ").length>=3&&!/\b(a|an|the|your|this|their|its|you|they)$/i.test(core))return title(core);
+    if(action.length<=36)return title(action);
+  }
+  if(clean.endsWith("?")&&clean.length<=45)return clean;
+  const subject=clean.match(/^(?:(?:a|an|the|our|your|their|these|this|its) )?((?:[\p{L}’-]+ ){1,4})(?:is|are|was|were|can|will|may|might|should|must|helps?|uses?|needs?|gives?|becomes?|makes?|moves?|lets?|comes?|keeps?|forms?|falls?|warms?|carries|carry|means?|creates?|shows?|asks?|says?)\b/iu);
+  if(!prefix&&subject&&!/\b(and|an|a|or|to|the|on|with|in|for|at|of) $/i.test(subject[1])&&subject[1].trim().length>=4&&subject[1].length<=36&&!/^(?:they|these|there|what|that|when|which|where|some|first|then|once|you|this|here|before|after|how)\b/i.test(subject[1]))
+    return title(subject[1].trim());
+  if(clean.length<=34)return clean;
+  const parts=clean.split(/[,;:] +| +(?:because|when|before|while|so that) +/i);
+  const safe=(s:string)=>s.length>=9&&s.length<=45&&!/^(if|unless|although|when|before|after|while|without|until|as soon as)\b/i.test(s);
+  // Do not turn a conditional or a negative instruction into a positive one.
+  if(safe(parts[0])&&parts.length>1&&!/\b(say|says|ask|asks|said)$/i.test(parts[0]))return parts[0];
+  if(clean.length<=45)return clean;
+  if(clean.endsWith("?"))return "What do you think?";
+  if(prefix&&/^(pause|wait|listen|read|write)\b/i.test(clean))return title(prefix[1]);
+  const phrase=parts.find(x=>safe(x)&&/^(try|let|use|take|give|check|listen|look|notice|consider|ask|choose|wait|think|write|read|start|keep|make|open)\b/i.test(x));
+  if(phrase)return phrase[0].toUpperCase()+phrase.slice(1);
+  const match=subjects.find(([re])=>re.test(clean))?.[0].exec(clean);
+  if(match){
+    const word=clean.slice(match.index).match(/^[\p{L}\p{N}’-]+/u)?.[0];
+    if(word&&word.length>3)return word[0].toUpperCase()+word.slice(1);
+  }
+  return clean.endsWith("?")?"What do you think?":"The key idea";
 }
 export function edit(c:Card,text:string){
   const next=text.trim();

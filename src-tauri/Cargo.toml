@@ -1,6 +1,6 @@
 [package]
 name = "openstage-explainer"
-version = "0.10.0"
+version = "0.10.5"
 edition = "2021"
 license = "Apache-2.0"
 description = "OpenStage Explainer desktop scene preview"

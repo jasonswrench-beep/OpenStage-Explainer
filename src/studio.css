@@ -66,3 +66,27 @@ details .row{margin-top:10px}
 #mode{min-width:107px}
 @media(max-width:970px){.heading{gap:6px}.heading button{padding:5px 9px}.settings label{font-size:13px}}
 .pictureTools{margin:8px 0;font-size:13px;color:#086551}#shift{width:84px;padding:4px}
+
+#starters,.artRow{display:flex;align-items:center;gap:8px;margin-top:6px;flex-wrap:wrap}
+#starters button{gap:7px;flex:1;background:#f4faf7;white-space:nowrap;border-color:#ceebe1}
+#starters button:hover{background:#e1faed}
+#starters canvas{width:40px}
+#narration{font-size:14px;padding-bottom:0}
+.voiceSettings{align-items:flex-end;margin-bottom:8px}
+.voiceSettings label{flex:1;min-width:120px;max-width:100%;font-size:14px;margin:0}
+.voiceSettings label:first-child{flex:2}
+.voiceSettings select{display:block;width:100%;margin-top:4px;padding:7px}
+.artRow select{flex:1}
+#selectedArt canvas,#selectedArt img{display:block;width:66px;height:55px;object-fit:contain}
+#tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;max-height:227px;overflow:auto;padding:4px}
+#tiles button{flex-direction:column;padding:4px;font-size:12px;min-width:0;overflow-wrap:anywhere}
+#tiles canvas{width:72px;max-width:100%}
+#searchArt{margin:10px 0 5px;width:100%;border-radius:8px;padding:8px;border:1px solid #aabdc2}
+#steps canvas,#steps img{width:43px;height:39px;object-fit:contain;flex:none;margin-right:5px}
+#steps button{padding:8px;align-items:center;gap:4px}
+
+@media(max-height:810px){
+ #home:has(#narration[open]) #script{height:clamp(100px,15vh,138px)}
+ #home>p{margin-bottom:12px}
+ .write{padding-block:15px}
+}

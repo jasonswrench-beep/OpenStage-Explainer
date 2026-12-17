@@ -1,13 +1,13 @@
 OpenStage Explainer
-Build 10   /   Private Windows preview   /   December 16, 2026
+Build 10E   /   Private Windows preview   /   December 16, 2026
 
 WHAT YOU NEED
 Windows x64, WebView2, a local Windows speech voice and .NET Framework 4.x for setup.
 The preview is unsigned. Leave managed-device protections in place.
 
 GET STARTED
-1. Extract the ZIP. Open OpenStage_Explainer_Build10_Setup.exe.
-2. Choose a parent folder. Open the new OpenStage Explainer Build 10 folder.
+1. Extract the ZIP. Open OpenStage_Explainer_Build10E_Setup.exe.
+2. Choose a parent folder. Open the new OpenStage Explainer Build 10E folder.
 3. Double-click OpenStage Explainer.exe.
 4. Paste a short lesson or choose Try a sample. Choose Make my video.
 5. Play the lesson. Click a scene, then Edit scene. Change its picture or text.
@@ -19,13 +19,17 @@ USE IT AGAIN
 Save project copy creates an editable .osexplain file. From All lessons, choose
 Open a project and select the copy. It includes the script, credits, active images
 and voice recordings. Treat that file like the original teaching materials.
-The Examples folder includes a complete editable lesson and its finished video.
+Examples contains the deadline lesson and a new public speaking demonstration.
 
 HELPFUL OPTIONS
 CC controls preview captions. Show captions in video controls visible export captions.
 Mute affects preview only. A caption file accompanies each export.
 For a two-column script, paste rows separated by tabs or type visual | narration.
-In Edit scene, expand My voice and captions to import audio or record a new take.
+In Edit scene, expand Voice, speed and captions to import audio or record a new take.
+Before making a video, choose a voice and speed to hear a local sample.
+Browse pictures in Edit scene. Search for a subject or choose Use my picture.
+The included public speaking demo opens with Open a project. Its audio travels
+with it. To change a line, choose a voice installed on your computer.
 Advanced lets you set timing, motion and frame shape. Beginner can finish a video.
 
 LIMITS

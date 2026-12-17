@@ -5,7 +5,7 @@ export async function take(project:string, c:Card, input?:ArrayBuffer) {
   let bytes:ArrayBuffer;
   if(input)bytes=input;
   else if(c.take)bytes=await invoke<ArrayBuffer>("get_take",{project,digest:c.take});
-  else bytes=await invoke<ArrayBuffer>("narrate",{text:c.text});
+  else bytes=await invoke<ArrayBuffer>("narrate",{text:c.text,voiceId:c.voiceId||null,pace:c.pace??1});
   const decoded=await decode(bytes.slice(0));
   if(decoded.length<1000||decoded.length>rate*120)throw Error("Use a recording between 0.1 and 120 seconds.");
   if(!c.take||input){

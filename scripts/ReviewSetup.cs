@@ -4,11 +4,11 @@ using System.IO;
 using System.Reflection;
 using System.Security.Cryptography;
 using System.Windows.Forms;
-[assembly: AssemblyTitle("OpenStage Explainer • Build 10 Setup")]
+[assembly: AssemblyTitle("OpenStage Explainer • Build 10E Setup")]
 [assembly: AssemblyProduct("OpenStage Explainer")]
-[assembly: AssemblyVersion("0.10.0.0")]
+[assembly: AssemblyVersion("0.10.5.0")]
 internal static class ReviewSetup {
-    const string Title = "OpenStage Explainer • Build 10";
+    const string Title = "OpenStage Explainer • Build 10E";
     const string App = "OpenStage Explainer.exe";
     static string Hash(Stream s) {
         using (var sha = SHA256.Create()) return BitConverter.ToString(sha.ComputeHash(s)).Replace("-", "");
@@ -42,9 +42,9 @@ internal static class ReviewSetup {
             }
             Application.EnableVisualStyles();
             using (var dialog = new FolderBrowserDialog()) {
-                dialog.Description = "Choose where to put the unsigned OpenStage Explainer preview. Setup creates an OpenStage Explainer Build 10 folder. It leaves existing files and shortcuts alone.";
+                dialog.Description = "Choose where to put the unsigned OpenStage Explainer preview. Setup creates an OpenStage Explainer Build 10E folder. It leaves existing files and shortcuts alone.";
                 if (dialog.ShowDialog() != DialogResult.OK) return 0;
-                var folder = Path.Combine(dialog.SelectedPath, "OpenStage Explainer Build 10");
+                var folder = Path.Combine(dialog.SelectedPath, "OpenStage Explainer Build 10E");
                 if (Directory.Exists(folder)) throw new IOException("That folder already exists. Choose another location.");
                 Install(folder);
                 MessageBox.Show("Setup finished. Open " + App + " in this folder.\n\n" + folder, Title);

@@ -25,6 +25,7 @@ fn main() {
             files::save_video,
             files::show_export,
             files::narrate,
+            files::voices,
             projects::save_project,
             projects::load_project,
             projects::recent,

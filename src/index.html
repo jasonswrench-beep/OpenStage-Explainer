@@ -2,14 +2,14 @@
 <html lang="en">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <link rel="icon" href="icon.svg"><title>OpenStage Explainer • Build 10</title>
+  <link rel="icon" href="icon.svg"><title>OpenStage Explainer • Build 10E</title>
   <link rel="stylesheet" href="style.css"><link rel="stylesheet" href="studio.css">
   <script type="module" src="studio.js"></script>
 </head>
 <body>
 <header>
   <img src="icon.svg" width="40" height="40" alt="">
-  <strong>OpenStage <span>Explainer</span></strong><small>BUILD 10</small>
+  <strong>OpenStage <span>Explainer</span></strong><small>BUILD 10E</small>
   <div class="local">Local only</div>
 </header>
 <main>
@@ -19,8 +19,13 @@
     <p>Paste your words. Explainer will add a voice, pictures and captions on this computer.</p>
     <section class="write">
       <div class="row"><label for="script">Your script</label><button id="try">Try a sample</button></div>
+      <div id="starters" aria-label="Sample lessons"></div>
       <textarea id="script" maxlength="15000" placeholder="Paste your lesson here, or try a sample."></textarea>
       <div class="row"><span id="count">0 words</span><label class="small"><input id="columns" type="checkbox"> Two columns (visual | narration)</label></div>
+      <details id="narration"><summary>Choose a voice and speed</summary>
+        <div class="row voiceSettings"><label>Voice<select id="reader"></select></label><label>Speed<select id="readerPace"></select></label><button id="hearVoice">Hear a sample</button></div>
+        <small id="voiceHint">Uses speech voices installed on this computer.</small>
+      </details>
       <div class="row"><a href="./sample.html">Watch a 15-second example</a><button class="primary" id="make">Make my video</button></div>
     </section>
     <div class="row projects"><h2>Recent projects</h2><button id="import">Open a project</button><input type="file" hidden id="file" accept=".osexplain"></div><div id="recent"></div>
@@ -79,12 +84,17 @@
     <h2>Edit scene</h2>
     <label for="words">Spoken words</label>
     <textarea id="words" maxlength="240"></textarea>
-    <label for="art">Picture</label><select id="art"></select>
+    <label for="art">Picture</label><div class="artRow"><div id="selectedArt"></div><select id="art"></select></div>
+    <details id="gallery"><summary>Browse pictures</summary>
+      <input type="search" id="searchArt" aria-label="Search pictures" placeholder="Search pictures, e.g. weather or book">
+      <div id="tiles"></div>
+    </details>
     <div class="row pictureTools"><button id="choosePic">Use my picture</button><input id="pic" type="file" hidden accept="image/jpeg,image/png,image/webp"><span id="picName"></span></div>
     <input id="credit" maxlength="80" hidden aria-label="Picture credit" placeholder="Picture credit (optional)">
     <label for="heading">On-screen words</label><input id="heading" maxlength="45">
     <details id="audioOptions">
-      <summary>My voice and captions</summary>
+      <summary>Voice, speed and captions</summary>
+      <div class="row voiceSettings"><label>Voice<select id="sceneReader"></select></label><label>Speed<select id="sceneReaderPace"></select></label></div>
       <div class="row"><button id="record">Record my voice</button><button id="upload">Import audio</button><input type="file" hidden id="sound" accept="audio/wav,audio/mpeg,audio/mp4,.m4a,.mp3,.wav"></div>
       <p id="takeNote"></p>
       <label for="correction">Caption only</label><input id="correction" maxlength="240" placeholder="Use the spoken words">

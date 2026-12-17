@@ -1,5 +1,6 @@
+import {illustrate} from "./illustrate.js";
 import {clock} from "./clock.js";
-import {fresh,plan,edit,icons,rebuild,timing,groups,type Project,type Card,type Icon} from "./lesson.js";
+import {fresh,plan,edit,headline,picture,icons,rebuild,timing,groups,type Project,type Card,type Icon} from "./lesson.js";
 import {save,invoke,encode,rate,decode} from "./export.js";
 import {mix,take,attach,wave} from "./audio.js";
 import {story,pictureReady,pictures} from "./story.js";
@@ -39,7 +40,7 @@ function lock(yes:boolean){
   busy=yes;
   for(const id of ["make","try","mode","import","copy","aspect","motion","fade","back","undo","previous","change","up","down","listen","save","name","style","script","columns","burn"])
     (el(id) as HTMLInputElement).disabled=yes;
-  el("recent").inert=yes;el("advanced").inert=yes;
+  el("narration").inert=yes;el("starters").inert=yes;el("recent").inert=yes;el("advanced").inert=yes;
   el("activity").classList.toggle("busy",yes);
   btn("undo").disabled=yes||!undo.length;
   btn("up").disabled=yes||current<=0;
@@ -54,14 +55,10 @@ function refreshCount(){
   el("count").textContent=n+" word"+(n===1?"":"s");
 }
 script.oninput=()=>{refreshCount();project.draft=script.value;project.columns=input("columns").checked;
-  project.title=groups(script.value,40,6)[0]||"Untitled lesson";soon()};
+  const first=script.value.trim().split(/[.!?\n]/)[0];
+  project.title=first.length<=48?first:headline(first);soon()};
 input("columns").onchange=()=>{project.columns=input("columns").checked;soon()};
-wire("try",async()=>{
-  if(script.value.trim()&&dirty)await checkpoint();
-  project=fresh();script.value=await (await fetch("./lesson.txt")).text();
-  input("columns").checked=false;refreshCount();project.draft=script.value;project.title="When a deadline changes";soon();
-  status("The sample is ready. Choose Make my video.");
-});
+wire("try",async()=>sampleLesson("When a deadline changes",await (await fetch("./lesson.txt")).text()));
 async function home(){
   if(busy)return;
   voice.pause();audition.pause();
@@ -134,7 +131,7 @@ function audioBuffer(p:Project){
 }
 function display(p:Project,index:number){
   const combined=audioBuffer(p);
-  fitCanvas(p);rebuild(p);renderer=story(p);times=timing(p);current=-1;
+  fitCanvas(p);rebuild(p);renderer=story(p,()=>voice.paused);times=timing(p);current=-1;
   el("home").hidden=true;el("edit").hidden=false;el("saved").hidden=true;
   el("notes").hidden=!p.notes.length;el("notes").querySelector("p")!.textContent=p.notes.join(" · ");
   input("name").value=p.title;input("style").value=p.style;
@@ -145,7 +142,7 @@ function display(p:Project,index:number){
   p.cards.forEach((c,i)=>{
     const b=document.createElement("button"),time=document.createElement("span"),words=document.createElement("span");
     time.textContent=clock(times[i]);words.textContent=c.text;
-    b.append(time,words);b.onclick=()=>select(i);el("steps").append(b);
+    b.append(time,c.image&&pictures.has(c.image)?pictures.get(c.image)!.cloneNode():thumbnail(c.art),words);b.onclick=()=>select(i);el("steps").append(b);
     const part=document.createElement("button");
     part.textContent=String(i+1);part.title=c.text;part.style.flexGrow=String(c.ms||1);
     part.onclick=()=>select(i);el("timeline").append(part);
@@ -187,11 +184,13 @@ async function prepare(index=0,generate=false){
   }finally{finish()}
 }
 wire("make",async()=>{
+  audition.pause();
   const source=script.value;
   const result=plan(source,input("columns").checked);
+  for(const card of result.cards)Object.assign(card,settings("reader"));
   if(project.cards.length)project=fresh();
   Object.assign(project,result,{source,draft:source,columns:input("columns").checked});
-  if(!project.title)project.title=groups(result.cards[0].text,40,6)[0];
+  if(!project.title.trim())project.title=groups(result.cards[0].text,40,6)[0];
   if(project.columns)project.title=result.cards[0].heading;
   undo=[];clips.clear();await prepare(0,true);
 });
@@ -201,7 +200,7 @@ input("name").oninput=()=>{
   project.title=input("name").value.trim()||"Untitled lesson";draw();soon();
 };
 input("style").onchange=async()=>{
-  remember();project.style=input("style").value as Project["style"];renderer=story(project);draw();await checkpoint().catch(report);
+  remember();project.style=input("style").value as Project["style"];renderer=story(project,()=>voice.paused);draw();await checkpoint().catch(report);
 };
 async function restore(p:Project,i:number){
   for(const c of p.cards){if(c.image)await pictureReady(c.image);if(c.take&&!clips.has(c.take))clips.set(c.take,await take(p.id,c));}
@@ -222,8 +221,8 @@ for(const [id,delta] of [["up",-1],["down",1]] as const)wire(id,async()=>{
 });
 for(const icon of icons)el("art").append(new Option(icon,icon));
 function editFields(c:Card){
-  editAudio(c);showImage(c.image);input("credit").value=c.credit||"";
-  input("words").value=c.text;input("art").value=c.art;input("heading").value=c.heading;
+  editAudio(c);sceneSettings(c);el<HTMLDetailsElement>("gallery").open=false;input("credit").value=c.credit||"";
+  input("words").value=c.text;input("art").value=c.art;showImage(c.image);input("heading").value=c.heading;
   candidate=undefined;preview=undefined;el("help").textContent="";
 }
 wire("change",()=>{voice.pause();editFields(project.cards[current]);dialog.showModal()});
@@ -233,13 +232,16 @@ wire("restore",()=>{
   const c=structuredClone(project.cards[current]);edit(c,c.original);c.art=c.originalArt;editFields(c);
 });
 input("words").oninput=()=>{
-  input("heading").value=groups(input("words").value,40,7)[0]||"";
+  input("heading").value=headline(input("words").value);
 };
 async function trial(){
   const old=project.cards[current],words=input("words").value.trim();
   if(!words||words.split(/\s+/).some(w=>w.length>42))throw Error("Use a short, readable sentence.");
-  if(!candidate||candidate.text!==words||!preview){
+  if(!candidate||candidate.text!==words||narrationChanged(candidate)||!preview){
     candidate=structuredClone(old);edit(candidate,words);
+    if(narrationChanged(candidate)){
+      Object.assign(candidate,settings("sceneReader"));delete candidate.take;
+    }
     preview=undefined;
     preview=candidate.take?clips.get(candidate.take):await take(project.id,candidate);
   }
@@ -250,7 +252,7 @@ async function trial(){
 }
 for(const id of ["apply","testVoice"])wire(id,async()=>{
   for(const b of dialog.querySelectorAll("button,input,select,textarea"))b.setAttribute("disabled","");
-  el("help").textContent="Preparing the take…";
+  audition.pause();el("help").textContent="Preparing the take…";
   try{
     const {card,clip}=await trial();if(!dialog.open)return;
     if(id==="testVoice"){attach(audition,clip);await audition.play();el("help").textContent="";return;}
@@ -277,6 +279,7 @@ wire("folder",()=>invoke("show_export",{movie:false}));
 let graphic:string|undefined;
 function showImage(data?:string){
   graphic=data;
+  el("selectedArt").replaceChildren(data&&pictures.has(data)?pictures.get(data)!.cloneNode():thumbnail(input("art").value as Icon));
   el("picName").textContent=data?"Custom picture":"";
   el("credit").hidden=!data;
 }
@@ -319,7 +322,7 @@ for(const name of ["aspect","motion","fade"])input(name).onchange=()=>{
   project.aspect=input("aspect").value as Project["aspect"];
   project.motion=input("motion").value as Project["motion"];
   project.fade=input("fade").checked;
-  fitCanvas(project);renderer=story(project);draw();soon();
+  fitCanvas(project);renderer=story(project,()=>voice.paused);draw();soon();
 };
 wire("copy",async()=>{
   if(dirty)await checkpoint();
@@ -342,7 +345,8 @@ input("file").onchange=async()=>{
 function validate(p:Project) {
   if(p.version!==1||p.cards.length>90||!Array.isArray(p.notes)||typeof p.draft!=="string"||typeof p.title!=="string"||
     !p.cards.every(c=>icons.includes(c.art)&&typeof c.text==="string"&&typeof c.heading==="string"&&
-      (!c.caption||typeof c.caption==="string")&&(!c.take||/^[a-f0-9]{64}$/.test(c.take))&&
+      (c.voiceId===undefined||(typeof c.voiceId==="string"&&c.voiceId.length<=2048))&&
+      [undefined,.85,1,1.15].includes(c.pace)&&(!c.caption||typeof c.caption==="string")&&(!c.take||/^[a-f0-9]{64}$/.test(c.take))&&
       [undefined,0,500,1000,2000].includes(c.hold)&&
       (c.gain===undefined||(Number.isFinite(c.gain)&&c.gain>=0&&c.gain<=1.5))))
     throw Error("This project uses unsupported scene settings.");
@@ -405,7 +409,7 @@ async function importAudio(blob:Blob,origin:"recording"|"import"){
     const c=structuredClone(scene);edit(c,input("words").value);c.origin=origin;
     const data=await take(project.id,c,wave(mono));
     if(!dialog.open||project.cards[current]!==scene)return;
-    candidate=c;preview=data;wordOptions(c);
+    Object.assign(c,settings("sceneReader"));candidate=c;preview=data;wordOptions(c);
     el("takeNote").textContent="New take · "+src.duration.toFixed(1)+" seconds. Listen before applying.";
     el("help").textContent="";
   }catch(e){el("help").textContent="Cannot use this recording. Try a WAV, MP3 or M4A supported by this computer. "+String(e)}
@@ -433,3 +437,89 @@ input("sound").onchange=()=>{
 };
 
 void home().catch(report);
+
+function thumbnail(icon:Icon){
+ const cv=document.createElement("canvas");
+ cv.width=150;cv.height=125;cv.setAttribute("aria-hidden","true");
+ const context=cv.getContext("2d")!;
+ context.scale(.5,.5);illustrate(context,icon);return cv;
+}
+function pictureBrowser(){
+ const filter=input("searchArt"),tiles=el("tiles"),gallery=el<HTMLDetailsElement>("gallery");
+ const refresh=()=>{
+   const q=filter.value.trim().toLowerCase(),best=q?picture(q):undefined;
+   tiles.replaceChildren();
+   for(const icon of icons){
+     if(!icon.toLowerCase().includes(q)&&(best==="Text"||icon!==best))continue;
+     const b=document.createElement("button");
+     b.type="button";b.append(thumbnail(icon),icon);
+     b.setAttribute("aria-pressed",String(!graphic&&icon===input("art").value));
+     b.onclick=()=>{input("art").value=icon;showImage();gallery.open=false;input("art").focus()};
+     tiles.append(b);
+   }
+   if(!tiles.childElementCount)tiles.textContent="Try another word or use your own picture.";
+ };
+ gallery.ontoggle=()=>{if(gallery.open){filter.value="";refresh();filter.focus()}};
+ filter.oninput=refresh;
+}
+const choices=["reader","sceneReader"];
+function configureVoices(){
+ for(const name of choices){
+   const list=el<HTMLSelectElement>(name);
+   list.add(new Option("Windows default",""));
+   const speed=el<HTMLSelectElement>(name+"Pace");
+   for(const [label,v] of [["Slower","0.85"],["Normal","1"],["Faster","1.15"]])speed.add(new Option(label,v));
+   speed.value="1";
+ }
+ invoke<string[][]>("voices").then(rows=>{
+   for(const name of choices)for(const [id,label,lang] of rows)
+     el<HTMLSelectElement>(name).add(new Option(label.replace(/^Microsoft /,"")+" · "+lang,id));
+ }).catch(()=>{el("voiceHint").textContent="Only the default voice is available."});
+}
+function sceneSettings(c:Card){
+ const select=el<HTMLSelectElement>("sceneReader");
+ select.querySelector("[data-missing]")?.remove();
+ if(c.voiceId&& !Array.from(select.options).some(o=>o.value===c.voiceId)){
+   const o=new Option("Unavailable here · saved audio",c.voiceId);o.dataset.missing="yes";select.add(o);
+ }
+ select.value=c.voiceId||"";input("sceneReaderPace").value=String(c.pace??1);
+}
+function settings(prefix:string){return {voiceId:input(prefix).value,pace:Number(input(prefix+"Pace").value)}}
+function narrationChanged(c:Card){
+ const {voiceId,pace}=settings("sceneReader");
+ return (c.voiceId||"")!==voiceId||(c.pace??1)!==pace;
+}
+function setupNarration(){
+ configureVoices();
+ wire("hearVoice",async()=>{
+   const button=btn("hearVoice");button.disabled=true;
+   try{
+     const bytes=await invoke<ArrayBuffer>("narrate",{text:"Welcome. Let's explore this idea together.",...settings("reader")});
+     const decoded=await decode(bytes);if(el("home").hidden||busy)return;
+     attach(audition,decoded.getChannelData(0));await audition.play();
+   }finally{button.disabled=false}
+ });
+ for(const name of ["sceneReader","sceneReaderPace"])input(name).onchange=()=>{
+   audition.pause();
+   el("takeNote").textContent="Changing the voice or speed replaces this scene’s audio when you choose Use changes.";
+ };
+}
+async function sampleLesson(title:string,body:string){
+ if(busy)return;
+ if(script.value.trim()&&dirty)await checkpoint();
+ project=fresh();script.value=body;
+ input("columns").checked=false;refreshCount();project.draft=body;project.title=title;soon();
+ status("The sample is ready. Choose Make my video.");
+}
+function starters(){
+ const samples:[string,Icon,string][]=[
+ ["The water cycle","Water","The sun warms a lake.\nWater evaporates into the air.\nAs the air cools, clouds form.\nRain falls back to the ground.\nRivers carry it back to the lake."],
+ ["Giving feedback","Feedback","Start a conversation in private.\nGive a specific example of the work.\nAsk what went well.\nListen without interrupting.\nAgree on one small change."],
+ ["An evidence check","Search","What makes a source trustworthy?\nFind the author’s name.\nCheck the publication date.\nRead the original study.\nCompare its findings with the claim."]
+ ];
+ for(const [title,icon,body] of samples){
+   const b=document.createElement("button");b.append(thumbnail(icon),title);
+   b.onclick=()=>sampleLesson(title,body).catch(report);el("starters").append(b);
+ }
+}
+pictureBrowser();setupNarration();starters();

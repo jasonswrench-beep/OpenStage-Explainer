@@ -6,7 +6,7 @@ import { join } from "node:path";
 const compiler = join(process.env.WINDIR, "Microsoft.NET", "Framework64", "v4.0.30319", "csc.exe");
 const bin = "src-tauri/target/release/";
 const program = bin + "openstage-explainer.exe";
-const setup = bin + "OpenStage_Explainer_Build10_Setup.exe";
+const setup = bin + "OpenStage_Explainer_Build10E_Setup.exe";
 const digest = bin + "review.sha256";
 writeFileSync(digest, createHash("sha256").update(readFileSync(program)).digest("hex").toUpperCase());
 execFileSync(compiler, [
