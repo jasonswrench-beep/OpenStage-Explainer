@@ -2,14 +2,14 @@
 <html lang="en">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <link rel="icon" href="icon.svg"><title>OpenStage Explainer • Build 10E</title>
+  <link rel="icon" href="icon.svg"><title>OpenStage Explainer • Build 10F</title>
   <link rel="stylesheet" href="style.css"><link rel="stylesheet" href="studio.css">
   <script type="module" src="studio.js"></script>
 </head>
 <body>
 <header>
   <img src="icon.svg" width="40" height="40" alt="">
-  <strong>OpenStage <span>Explainer</span></strong><small>BUILD 10E</small>
+  <strong>OpenStage <span>Explainer</span></strong><small>BUILD 10F</small>
   <div class="local">Local only</div>
 </header>
 <main>
@@ -62,6 +62,7 @@
           <div class="row"><label class="small">Frame <select id="aspect"><option value="wide">16:9 landscape</option><option value="square">1:1 square</option><option value="tall">9:16 portrait</option></select></label>
           <label class="small">Motion <select id="motion"><option value="draw">Draw</option><option value="still">Reduced motion</option><option value="zoom">Slow zoom</option></select></label>
           <label class="small">Fade <input id="fade" type="checkbox"></label></div>
+          <label class="small">Video encoding <select id="encoding"><option value="auto">Automatic</option><option value="hardware">GPU preferred</option><option value="software">CPU preferred</option></select></label>
           <div id="timeline" aria-label="Scene timeline"></div>
           <p>Choose a scene, then Edit scene to time the graphic and adjust narration.</p>
         </div>

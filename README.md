@@ -2,11 +2,11 @@
 
 # OpenStage Explainer
 
-**Build 10E · Windows x64 internal preview · 0.10.5**
+**Build 10F · Windows x64 internal preview · 0.10.6**
 
 Paste a script or choose **Try a sample**, then select **Make my video**. The first scene becomes playable while the remaining scenes are narrated. Select a scene to change its words, picture, recording or caption. Choose **Save video** for an MP4, WebVTT captions and a transcript. Use **Save project copy** for an editable .osexplain file containing the current takes.
 
-Beginner includes three short starter lessons and a searchable gallery of 46 drawings. Use **Choose a voice and speed** to sample installed Windows voices. Each scene can have its own reader or a recorded take. The on-screen heading, captions and spoken script are independently editable.
+Beginner includes three short starter lessons and a searchable gallery of 46 drawings. Use **Choose a voice and speed** to sample local voices. When a compatible OpenStage Avatar runtime is configured, Heart is preselected and Michael is available. Otherwise choose an installed Windows voice. Zira has been removed from new voice choices. Each scene can have its own reader or a recorded take. The on-screen heading, captions and spoken script are independently editable.
 
 The default Beginner view includes drafting, corrections and export. Switch to Advanced to adjust picture timing, scene holds, volume, aspect ratio and motion. Both views share a project. The sample renderer uses the installed Windows voice and local layouts. No account, Author installation, API key or provider service is required.
 
@@ -28,6 +28,7 @@ Normally projects are in local app data under com.openstageauthor.explainer/proj
 
 ## Project guide
 
+- [Build 10F narration](docs/Build-10F.md)
 - [Build 10E changes and verification](docs/Build-10E.md)
 - [Build 10 test notes and open checks](docs/Build-10.md)
 - [Windows walkthrough](docs/Start-here.txt) and [first-use test](docs/Pilot.md)

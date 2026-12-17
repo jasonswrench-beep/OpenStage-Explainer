@@ -1,3 +1,4 @@
+import {encoderPreference} from "./encoder.js";
 import {illustrate} from "./illustrate.js";
 import {clock} from "./clock.js";
 import {fresh,plan,edit,headline,picture,icons,rebuild,timing,groups,type Project,type Card,type Icon} from "./lesson.js";
@@ -170,7 +171,7 @@ async function prepare(index=0,generate=false){
     if(generate)await checkpoint();
     let samples=0;
     for(const [i,c] of project.cards.entries()){
-      abort.signal.throwIfAborted();status("Preparing scene "+(i+1)+" of "+project.cards.length+"…");
+      abort.signal.throwIfAborted();status(i===0&&!c.take&&c.voiceId?.startsWith("avatar:")?"Starting the offline Avatar voice. This can take a few seconds.":"Preparing scene "+(i+1)+" of "+project.cards.length+"…");
       await loadTake(c);abort.signal.throwIfAborted();
       samples+=clips.get(c.take!)!.length;
       if(samples>rate*300)throw Error("Split this lesson into two videos. This preview supports five minutes.");
@@ -184,6 +185,8 @@ async function prepare(index=0,generate=false){
   }finally{finish()}
 }
 wire("make",async()=>{
+  await readersReady;
+  if(!input("reader").value)throw Error("Choose an available voice before making a new lesson.");
   audition.pause();
   const source=script.value;
   const result=plan(source,input("columns").checked);
@@ -242,6 +245,8 @@ async function trial(){
     if(narrationChanged(candidate)){
       Object.assign(candidate,settings("sceneReader"));delete candidate.take;
     }
+    if(!candidate.take&&el<HTMLSelectElement>("sceneReader").selectedOptions[0]?.disabled)
+      throw Error("Select an installed voice under Voice, speed and captions to read the new words.");
     preview=undefined;
     preview=candidate.take?clips.get(candidate.take):await take(project.id,candidate);
   }
@@ -267,7 +272,7 @@ wire("save",async()=>{
   const abort=action();el("saved").hidden=true;
   try{
     if(dirty)await checkpoint();
-    const movie=await encode(story(project),audioBuffer(project),input("burn").checked,abort.signal,n=>status("Saving video… "+n+"%"),project.aspect);
+    const movie=await encode(story(project),audioBuffer(project),input("burn").checked,abort.signal,n=>status("Saving video… "+n+"%"),project.aspect,()=>status("Hardware encoding stopped. Restarting with software."));
     el("cancel").hidden=true;status("Writing the movie and captions…");
     const dir=await save(movie,project.title,project.captions,project.cards.map(c=>c.text).join(" "));
     el("open").hidden=false;el("saved").hidden=false;status("Saved video, captions and transcript in "+dir);
@@ -301,6 +306,11 @@ input("pic").onchange=async()=>{
     await pictureReady(data);showImage(data);el("help").textContent="Picture ready. Choose a built-in picture to remove it.";
   }catch(e){el("help").textContent=String(e)}
   finally{btn("apply").disabled=false}
+};
+input("encoding").value=encoderPreference();
+input("encoding").onchange=()=>{
+  try{localStorage.setItem("video-encoder",input("encoding").value)}
+  catch{input("encoding").value=encoderPreference();status("This computer cannot save the encoding preference.",true)}
 };
 let advanced=false;
 wire("mode",()=>{
@@ -466,21 +476,33 @@ const choices=["reader","sceneReader"];
 function configureVoices(){
  for(const name of choices){
    const list=el<HTMLSelectElement>(name);
-   list.add(new Option("Windows default",""));
+   if(name==="reader")list.add(new Option("Finding voices…",""));
    const speed=el<HTMLSelectElement>(name+"Pace");
    for(const [label,v] of [["Slower","0.85"],["Normal","1"],["Faster","1.15"]])speed.add(new Option(label,v));
    speed.value="1";
  }
- invoke<string[][]>("voices").then(rows=>{
-   for(const name of choices)for(const [id,label,lang] of rows)
-     el<HTMLSelectElement>(name).add(new Option(label.replace(/^Microsoft /,"")+" · "+lang,id));
- }).catch(()=>{el("voiceHint").textContent="Only the default voice is available."});
+ return invoke<string[][]>("voices").then(rows=>{
+   const readers=rows.filter(([,label])=>!/\bZira\b/i.test(label));
+   for(const name of choices){
+     const list=el<HTMLSelectElement>(name);
+     if(name==="reader")list.replaceChildren();
+     for(const [id,label,lang] of readers)list.add(new Option(label.replace(/^Microsoft /,"")+" · "+lang,id));
+   }
+   const main=el<HTMLSelectElement>("reader");
+   const preferred=readers.find(([id])=>id==="avatar:af_heart")??readers.find(([, ,lang])=>lang==="en-US")??readers[0];
+   if(preferred)main.value=preferred[0];
+   el("voiceHint").textContent=preferred?.[0].startsWith("avatar:")?
+      "Heart and Michael use Avatar’s offline voice engine. The first reading can take a few seconds.":
+      preferred?"Using installed Windows voices. Avatar voices are unavailable on this computer.":"Install another English voice to narrate new lessons. Saved projects still play.";
+   if(!preferred)el<HTMLDetailsElement>("narration").open=true;
+ }).catch(()=>{el("voiceHint").textContent="Could not load voices. You can still open a saved lesson."});
 }
+const readersReady=configureVoices();
 function sceneSettings(c:Card){
  const select=el<HTMLSelectElement>("sceneReader");
  select.querySelector("[data-missing]")?.remove();
- if(c.voiceId&& !Array.from(select.options).some(o=>o.value===c.voiceId)){
-   const o=new Option("Unavailable here · saved audio",c.voiceId);o.dataset.missing="yes";select.add(o);
+ if(!c.voiceId||!Array.from(select.options).some(o=>o.value===c.voiceId)){
+   const o=new Option("Saved audio only",c.voiceId||"");o.disabled=true;o.dataset.missing="yes";select.add(o);
  }
  select.value=c.voiceId||"";input("sceneReaderPace").value=String(c.pace??1);
 }
@@ -490,14 +512,15 @@ function narrationChanged(c:Card){
  return (c.voiceId||"")!==voiceId||(c.pace??1)!==pace;
 }
 function setupNarration(){
- configureVoices();
  wire("hearVoice",async()=>{
-   const button=btn("hearVoice");button.disabled=true;
+   await readersReady;
+   if(!input("reader").value)throw Error("Choose a voice first.");
+   const button=btn("hearVoice");button.disabled=true;button.textContent="Preparing…";
    try{
      const bytes=await invoke<ArrayBuffer>("narrate",{text:"Welcome. Let's explore this idea together.",...settings("reader")});
      const decoded=await decode(bytes);if(el("home").hidden||busy)return;
      attach(audition,decoded.getChannelData(0));await audition.play();
-   }finally{button.disabled=false}
+   }finally{button.disabled=false;button.textContent="Hear a sample"}
  });
  for(const name of ["sceneReader","sceneReaderPace"])input(name).onchange=()=>{
    audition.pause();

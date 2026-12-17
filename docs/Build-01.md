@@ -29,6 +29,8 @@ The Windows implementation and sample work on the development computer. The two 
 
 The app uses the identifier `com.openstageauthor.explainer`. It seeds `projects/listen-01` in its own local application data directory at startup, without replacing existing files. The editable title and toggles use the app's WebView storage. The player always starts from the bundled content. Editing the seeded copy does not reload a new project.
 
+Build 10F replaced the short sample recording with Heart, preserving the three timing marks. The following notes describe the original Build 01 recording.
+
 The prototype `.osexplain` file is a JSON manifest next to a PCM WAV. The future portable ZIP format remains a separate milestone. The 22,050 Hz mono track uses short samples synthesized locally with Microsoft Zira Desktop and placed at 1.00, 3.35 and 4.00 seconds. The rest includes deliberate reading time. No voice model is included. The sample is for private testing pending the redistribution review. The expected checks use frame number, active step, caption index and path fraction. Index −1 means none.
 
 For each render, the shared timing function reads audio time. It never advances by counting screen redraws. At 30 fps the zero-based marker is frame 120, sample 88,200. The fixture pins the recording with SHA-256. The host writes no keys or microphone recordings.

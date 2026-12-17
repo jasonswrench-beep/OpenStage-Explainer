@@ -130,9 +130,31 @@ pub fn show_export(movie: bool, last: tauri::State<'_, Latest>) -> Result<(), St
 
 #[tauri::command]
 pub async fn voices() -> Result<Vec<(String, String, String)>, String> {
-    tauri::async_runtime::spawn_blocking(crate::voice::available)
-        .await
-        .map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(|| {
+        let mut rows = crate::voice::available().unwrap_or_default();
+        #[cfg(windows)]
+        if crate::avatar_voice::available() {
+            rows.insert(
+                0,
+                (
+                    crate::avatar_voice::MICHAEL.into(),
+                    "Michael".into(),
+                    "Avatar".into(),
+                ),
+            );
+            rows.insert(
+                0,
+                (
+                    crate::avatar_voice::HEART.into(),
+                    "Heart".into(),
+                    "Avatar".into(),
+                ),
+            );
+        }
+        Ok(rows)
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 #[tauri::command]
 pub async fn narrate(
@@ -140,10 +162,15 @@ pub async fn narrate(
     voice_id: Option<String>,
     pace: Option<f64>,
 ) -> Result<tauri::ipc::Response, String> {
-    let data =
-        tauri::async_runtime::spawn_blocking(move || crate::voice::read(text, voice_id, pace))
-            .await
-            .map_err(|e| e.to_string())??;
+    let data = tauri::async_runtime::spawn_blocking(move || {
+        #[cfg(windows)]
+        if let Some(id) = voice_id.as_deref().filter(|v| v.starts_with("avatar:")) {
+            return crate::avatar_voice::read(&text, id, pace.unwrap_or(1.0));
+        }
+        crate::voice::read(text, voice_id, pace)
+    })
+    .await
+    .map_err(|e| e.to_string())??;
     Ok(tauri::ipc::Response::new(data))
 }
 
