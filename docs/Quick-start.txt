@@ -1,0 +1,67 @@
+OpenStage Explainer for Windows     •     Preview 0.95.2
+Make a captioned lesson
+
+On the new lesson screen, expand Quick start and choose Open examples
+folder. For the standard install, the app and guides are also here.
+
+    %LOCALAPPDATA%\OpenStage Explainer Preview
+
+1   Paste your script
+    Open OpenStage Explainer. Paste a short script in Your script.
+    Examples\Lesson.txt has a 120-word practice script. Give it a title.
+    For a presenter, choose Studio presenter under Lesson style. Browse
+    cast, search for "olive shirt" and choose the man in the olive shirt.
+
+2   Listen
+    Check the voice and speed. Choose an installed English voice, then
+    Preview lesson. Press Space on Play to hear it. Press again to pause.
+
+3   Change a scene
+    Use the arrows from Play to select a scene. Tab once and press Enter
+    to edit its words. Ctrl + Enter applies the change. For a different
+    setting, choose Backgrounds, then Included. Search by name or number.
+    Press Down, then Enter to preview a picture. Choose Apply to scene.
+
+4   Keep an editable copy
+    Choose Save Project or press Ctrl + S outside a text field. Keep the
+    .osexplain file. Open a project brings it back for editing.
+
+5   Make the video
+    Choose Export Video or press Ctrl + Enter. Keep Print captions on
+    the video checked. Once the encoder is ready, press Ctrl + Enter
+    again. Open the saved video and check the sound and captions.
+
+    The default output is Videos\OpenStage Explainer. Each export gets a
+    new folder containing Lesson.mp4, subtitles and a transcript. Editable
+    copies are in Projects. Keep a backup outside the application folder.
+
+Ctrl + / shows the shortcuts. Esc closes dialogs. If a search has text,
+Esc clears it first. Choose Undo to reverse a change.
+
+Check an export
+    Choose Check Video after export. If needed, open Check a video.html
+    beside the application in Chrome or Edge. Select the MP4, VTT,
+    SRT and TXT from one export. Leave My lesson selected and choose
+    Check files. Inspect the reported timing and listen to the words.
+    Use the reference choices only with the matching three-minute or
+    ten-minute example. Laptop test.txt gives the expected results.
+
+    To try a single edit, open Examples\Olive\First-draft.osexplain.
+    Compare scene 10 with Revised-lesson.osexplain in the same folder.
+    The presenter says “calendar reminder” in a different office.
+
+Longer lessons
+    A lesson can hold up to 90 scenes and ten minutes, including pauses.
+    Check the time again after changing voices or adding a pause. Save
+    an editable copy before exporting. Leave the window open while the
+    movie is created. For a longer course, save each lesson separately.
+
+    A recorded voice stays with the project. If you change the words,
+    listen to the scene and replace its recording when needed.
+
+This preview includes the fix for edits going to the wrong scene.
+Check projects you edited in Preview 94 or 0.95.0, especially
+after changing a character. Keep the original and save a separate copy.
+
+This unsigned x64 test build needs WebView2 and a local voice for
+narration. Use synthetic material for evaluation. Read Local data.txt.

@@ -1,0 +1,33 @@
+OpenStage Explainer for Windows     •     Preview 0.95.2
+Start here
+
+Extract the full Windows-0.95.2 folder. Open OpenStage Explainer.exe on
+Windows x64 with WebView2. This is an unsigned evaluation build. Use a
+test profile and synthetic material. Leave Windows protection enabled.
+
+For a first lesson, follow Quick start.txt. Use an installed English voice
+to read your own text. The sample projects below already include sound.
+
+To compare a change, open Examples\Olive\First-draft.osexplain. Play
+scene 10. Next open Revised-lesson.osexplain in the same folder and
+listen for “calendar reminder” in the new office. Use Save Project to
+keep your own editable copy. The other 14 recordings are unchanged.
+
+Export the revised lesson as a video. Open Check a video.html in desktop
+Chrome or Edge. Choose the MP4, VTT, SRT and transcript TXT from that
+export. Leave My lesson selected. Press Check files. Search for
+“calendar reminder” and choose the result.
+Use Previous frame and Next frame to check the printed captions. Listen
+to the speech yourself. The tool can detect a silent track and compare
+the selected caption files, but it cannot identify spoken words.
+
+Save report writes local measurements without script text, filenames or
+recordings. Use Laptop test.txt with the three- and ten-minute examples
+when testing performance. These longer projects repeat the practice
+material to check timing.
+
+Your draft library stays in the current user's local application data.
+Read Local data.txt before working. Back up your editable .osexplain
+files and exported movies separately. Check earlier projects for edits
+placed on an unintended scene in Preview 94 or 0.95.0.
+

@@ -1,3 +1,6 @@
+Archived walkthrough for Build 10F
+Use Quick-start.txt for the current Windows preview.
+
 OpenStage Explainer
 Build 10F   /   Private Windows preview   /   December 16, 2026
 

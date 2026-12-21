@@ -4,4 +4,8 @@ The preview bundles the unchanged browser build of [Mediabunny 1.66.8](https://w
 
 [Inkplainer Desktop](https://github.com/otabekoff/inkplainer-desktop) informed the decision to drive drawing from a virtual frame clock and share a renderer between preview and export. No Inkplainer source or artwork was copied. The native comparison exercises the Media Foundation API with OpenStage Capture’s input formats and independent frame submission.
 
-The Windows speech test calls a locally installed voice. No speech engine, model weights, FFmpeg binary, network service, bundled provider key or Author installation is required. The short reference recording is private test material. Review the rights for redistribution of test audio, generated output, branding and dependencies before public release. The benchmark uses FFmpeg, ffprobe, Python and NumPy outside the application.
+The Windows speech test calls a locally installed voice. The optional Avatar voices use a separately installed OpenStage Avatar runtime. Word timing uses a local worker with SoundSwallower and an English acoustic model. The [alignment notices](Speech-alignment.txt) travel with the Windows application.
+
+The native host reads and writes projects with the ZIP dependency pinned in Cargo.lock. Desktop export uses WebView2 and the available Windows codecs. FFmpeg, ffprobe, Python, NumPy, Pillow, python-docx, 7-Zip and Playwright are development or verification tools. The end user does not need to install them.
+
+These samples are private test material. Review rights for test audio, imagery, generated output, branding and dependencies before public distribution.

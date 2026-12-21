@@ -11,3 +11,10 @@ Thumbs.db
 *.tmp
 /recordings/
 /fixtures/lesson.txt
+/qa/
+/ready/
+/review/
+/release/
+/tools/video-check/output/
+__pycache__/
+*.pyc

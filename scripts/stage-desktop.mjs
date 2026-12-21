@@ -1,0 +1,115 @@
+import {readFileSync, writeFileSync, mkdirSync, readdirSync, copyFileSync} from "node:fs";
+import assert from "node:assert/strict";
+import {createHash} from "node:crypto";
+
+// Fail the build if a change in the imported browser build evades an adaptation.
+const read=name=>readFileSync("scene/"+name,"utf8").replaceAll("\r\n","\n");
+const metadata=JSON.parse(read("source.json"));
+const hash=text=>createHash("sha256").update(text).digest("hex");
+assert.equal(hash(read("actors.js")), metadata.actors, "Actor data differs from the reviewed preview");
+function adapt(name, pairs) {
+  let text=read(name);
+  for (const [from,to] of pairs) {
+    const next=text.replace(from,to);
+    assert.notEqual(text,next,"Unmatched change in "+name+" for "+from);
+    text=next;
+  }
+  writeFileSync("dist/"+(name.endsWith(".html")?"":"scene/")+name,text);
+}
+mkdirSync("dist/scene",{recursive:true});
+copyFileSync("dist/mediabunny.js","dist/scene/mediabunny.js");
+assert.equal(hash(readFileSync("scene/campus.jpg")),metadata.campus);
+copyFileSync("scene/campus.jpg","dist/scene/campus.jpg");
+for(const id of metadata.locations){
+  assert.match(id,/^[a-f0-9]{64}$/);
+  const photo="scene/"+id+".jpg";
+  assert.equal(hash(readFileSync(photo)),id);
+  copyFileSync(photo,"dist/"+photo);
+}
+for (const name of readdirSync("scene")) {
+  if (!/\.(js|css)$/.test(name)) continue;
+  assert.ok(!["browser.js","speechBundle.js","syncWorker.js"].includes(name));
+  copyFileSync("scene/"+name,"dist/scene/"+name);
+}
+assert.equal(read("timing.js").trim(),readFileSync("native/timing.js","utf8").replaceAll("\r\n","\n").trim(),"Use matching timing logic in both builds");
+for (const name of ["bridge.js","launch.js","close.js"]) copyFileSync("native/"+name,"dist/scene/"+name);
+adapt("stage.html",[
+  ["PREVIEW 95","WINDOWS 95.2"],
+  ["Save Project before closing · Includes 52 locations","52 locations · Autosaves on this computer"],
+  ["Import a recording for sound. Scripts alone use silent timing in the browser.","Choose an installed voice to narrate, or import your own audio."],
+  ["TXT, TSV, SRT or VTT","DOCX, TXT, TSV, SRT or VTT"],
+  ['accept=".txt,.tsv,.srt,.vtt"','accept=".docx,.txt,.tsv,.srt,.vtt"'],
+  ['id="hearVoice" hidden','id="hearVoice"'],
+  ["Clearing app or browser data removes them.","Clearing app data removes them."],
+  ["Choose location and export","Export to a new folder"],
+  ["<summary>Quick start</summary>",
+    '<summary>Quick start</summary><div class="row"><button type="button" id="examplesFolder">Open examples folder</button><button type="button" id="openChecker">Check a video</button></div>'],
+  ['<button id="folder">Open Folder</button>',
+    '<button id="folder">Open Folder</button><button type="button" id="checkExport" hidden>Check Video</button>'],
+  ['<div id="browserFiles" aria-label="Download files"></div>',""]
+]);
+adapt("backgroundAssets.js",[["function inspect(bytes)","export function inspect(bytes)"]]);
+adapt("backgroundPanel.js",[
+  [/const url=room\.url;[\s\S]*?item=await importBackground/,
+   "const response=await fetch(new URL('./'+room.id+'.jpg',import.meta.url));\n"+
+   "        if(!response.ok)throw Error('This location is unavailable.');\n"+
+   "        const bytes=await response.arrayBuffer();\n"+
+   "        item=await importBackground"]
+]);
+adapt("studio.js",[
+  ["Recovery version kept in this tab.","Recovery version saved on this computer."],
+  ["Kept in this tab. Use Save Project before closing.","Saved on this computer. Choose Save Project for a portable copy."],
+  ["This tab cannot save the encoding preference.","Could not remember the encoding preference."],
+  ["New scripts use silent timing. Import audio or record your own voice.","Windows reads scripts aloud. Choose Hear a sample to listen."],
+  ["Your script is ready. Import narration for sound, or preview with silent timing.","Your script is ready. Check the voice and speed, then preview your lesson."],
+  ['resultLine((bundle?"Lesson ZIP exported to ":"Video exported to ")+dir);',
+    'el("saved").hidden=false;el("open").hidden=bundle;el("checkExport").hidden=bundle;resultLine((bundle?"Lesson ZIP exported to ":"Video exported to ")+dir);'],
+  ['el("saved").hidden=false;el("open").hidden=true;',
+    'el("saved").hidden=false;el("open").hidden=true;el("checkExport").hidden=true;'],
+  ['wire("folder",()=>invoke("show_export",{movie:false}));',
+    'wire("folder",()=>invoke("show_export",{movie:false}));\n'+
+    'wire("examplesFolder",()=>invoke("show_companion",{item:"examples"}));\n'+
+    'for(const id of ["openChecker","checkExport"])wire(id,()=>invoke("show_companion",{item:"checker"}));'],
+  ["if(preferred)main.value=preferred[0];",
+    'if(preferred)main.value=preferred[0];else el("hearVoice").disabled=true;']
+]);
+const studio="dist/scene/studio.js";
+writeFileSync(studio,readFileSync(studio,"utf8")+`
+import {installCloseGuard} from "./close.js";
+await installCloseGuard({
+  busy:()=>busy||!!activeSync,
+  hasImport:()=>!el("home").hidden&&!!(track||pendingText),
+  save:async()=>{
+    await saving.catch(()=>{});
+    while(dirty) await checkpoint();
+  },
+  report
+});\n`);
+adapt("export.js",[
+  [/export const invoke\s*=\(cmd,args\)=>\(window\s*\).__TAURI__\.core\.invoke\(cmd,args\);/,
+   'import {invoke,formatExport} from "./bridge.js";\nexport {invoke};'],
+  ["JSON.stringify({title,vtt:vtt(cues),srt:srt(cues),transcript,...extras})",
+   "JSON.stringify(formatExport({title,vtt:vtt(cues),srt:srt(cues),transcript,...extras}))"]
+]);
+adapt("localSync.js",[
+  ["import {workerSource,workerModel} from './speechBundle.js';",""],
+  ["URL.createObjectURL(new Blob([workerModel,workerSource],{type:'text/javascript'}))","new URL('./alignment-worker.js',import.meta.url)"],
+  ["URL.revokeObjectURL(url);",""]
+]);
+// Keep the IPC bridge independent of the scene renderer and its DOM listeners.
+const player=read("lessonResources.js").match(/export function attachPlayerVideo\(markup, fileName\) \{[\s\S]*?\n\}/)?.[0];
+assert.ok(player,"Missing the offline player filename helper");
+writeFileSync("dist/scene/playerVideo.js",player+"\n");
+adapt("lessonResources.js",[[player,'export {attachPlayerVideo} from "./playerVideo.js";']]);
+adapt("lessonPackage.js",[["from './lessonResources.js'","from './playerVideo.js'"]]);
+// This editor already restores saved word timing before computing padding.
+assert.match(read('audio.js'),/restoredTiming\(c,mono\.length,end,rate\)/);
+for (const name of readdirSync("dist/scene")) {
+  if (!name.endsWith(".js")) continue;
+  const text=readFileSync("dist/scene/"+name,"utf8");
+  assert.doesNotMatch(text,/window\.__TAURI__\s*=/);
+  for (const [,file] of text.matchAll(/\b(?:from\s*|import\s*\(\s*)['"]\.\/([^'"]+\.js)['"]/g)) {
+    assert.ok(readdirSync("dist/scene").includes(file),"Missing local import "+file+" in "+name);
+  }
+}
+console.log("Windows editor built from",metadata.editor,"· actor SHA-256",metadata.actors);

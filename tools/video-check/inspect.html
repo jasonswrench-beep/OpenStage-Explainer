@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' blob:; worker-src blob:; style-src 'unsafe-inline'; img-src data:; media-src blob:; form-action 'none'; base-uri 'none'; object-src 'none'">
+<title>Check a video · OpenStage Explainer</title>
+<style>
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+:root{color-scheme:light;--ink:#0e293f;--sub:#466173;--green:#006d61;--rule:#cfdfdb;--soft:#f4f8f7}
+body{margin:0;background:var(--soft);font:16px/1.48 "Segoe UI",system-ui,sans-serif;color:var(--ink)}
+.wrap{width:min(1152px,calc(100% - 56px));margin:auto}
+header{background:white;border-bottom:1px solid var(--rule)}
+.bar,.brand,.actions,.summary,.line,.file,.section-head,.private{display:flex;align-items:center;gap:12px}
+.bar,.line,.section-head{justify-content:space-between}
+.bar{min-height:72px;flex-wrap:wrap;padding:12px 0}
+.brand{font-size:21px;letter-spacing:-.7px;font-weight:720;gap:8px}
+.brand span span{color:var(--green)}
+.brand small{font-size:13px;letter-spacing:0;font-weight:500;padding-left:14px;margin-left:6px;border-left:1px solid var(--rule)}
+.private{gap:7px;color:var(--green);font-size:14px;font-weight:600}
+button,select,input{font:inherit;color:inherit;max-width:100%}
+button{border:1px solid #b5cfc9;color:var(--green);border-radius:8px;background:white;padding:9px 14px;font-weight:620;cursor:pointer;min-height:42px}
+button:hover:not(:disabled){background:#e3f5ed;border-color:var(--green)}
+button:disabled{cursor:default;opacity:.57}
+.primary{background:var(--green);border-color:var(--green);color:white}
+.primary:hover:not(:disabled){background:#035246;color:white}
+:focus-visible{outline:3px solid #b36214;outline-offset:3px}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(32px,4vw,45px);letter-spacing:-.045em;line-height:1.12}
+h2{font-size:21px;letter-spacing:-.025em}
+h3{font-size:17px;line-height:1.3}
+p,.sub{color:var(--sub)}
+.lead{margin:30px 0 22px}
+.lead p{margin-top:7px;font-size:17px}
+.columns{display:grid;grid-template-columns:minmax(320px,4fr) minmax(0,6fr);gap:20px;align-items:start}
+.card{padding:21px;background:white;border:1px solid var(--rule);border-radius:16px;min-width:0;box-shadow:0 3px 14px #0c342706}
+.stack{display:grid;gap:16px;min-width:0}
+#drop{border:1.5px dashed #80afa5;text-align:center;padding:17px 12px;border-radius:11px;background:#f0faf6;margin:15px 0 10px}
+#drop.active{border-color:var(--green);box-shadow:0 0 0 2px var(--green)}
+#drop p{font-size:14px;margin-top:7px}
+.file{display:grid;grid-template-columns:54px minmax(0,1fr) auto;border-bottom:1px solid #e3ebe8;min-height:42px;gap:10px;font-size:14px}
+.file b{font-size:13px;letter-spacing:.05em;color:var(--sub)}
+.file span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.file span.empty{color:#576b79}
+.file button{border:none;min-height:30px;padding:3px 4px;font-size:13px}
+#files{margin-bottom:16px}
+label{display:block;font-weight:620;margin-bottom:6px;font-size:15px}
+select,input[type=search]{background:white;border-radius:8px;border:1px solid #9fb9b5;min-height:42px;padding:8px;width:100%;min-width:0}
+.actions{flex-wrap:wrap;margin-top:16px}
+#run{flex:1}
+#why{font-size:14px;margin-top:11px}
+#pickerProblem{margin:9px 0 0;font-size:15px;color:#942d2d}
+#screen{border-radius:11px;overflow:hidden;background:#0e293f;aspect-ratio:16/9;display:grid;place-items:center}
+#empty{text-align:center;color:#eefbf7;padding:12px}
+#empty svg{display:block;margin:0 auto 14px;width:min(144px,52%);height:auto}
+#empty p{color:#bfdbde;font-size:14px;margin-top:7px}
+#preview{display:block;width:100%;height:100%;max-height:56vh;object-fit:contain}
+#screen.loaded{aspect-ratio:auto;background:#081b29;display:block}
+#controls{display:flex;align-items:center;gap:6px;width:100%;padding:5px 9px;background:var(--ink);color:white}
+#controls button{background:transparent;border:none;color:inherit;padding:6px;min-width:32px;min-height:36px;display:grid;place-items:center}
+#controls button:hover:not(:disabled){background:#264960}
+#controls svg{width:19px;height:19px;fill:currentColor}
+#controls :focus-visible{outline-color:#ffcf77;outline-offset:0}
+#controls output{font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
+#scrub{margin:0 4px;min-width:36px;flex:1 1 80px;accent-color:#42e7a8;height:30px;cursor:pointer}
+#preview{cursor:pointer}
+@media(max-width:480px){#controls{flex-wrap:wrap;gap:3px;padding:3px 7px}#scrub{order:-1;flex-basis:100%;height:20px}#controls output{margin-inline:auto}}
+#now{font-size:15px;line-height:1.45;margin-top:12px;overflow-wrap:anywhere}
+#summary{font-size:14px;letter-spacing:.03em;font-weight:650;color:var(--green)}
+#message{margin-top:5px;font-size:15px}
+.line{align-items:start;gap:10px}
+.line button{padding:7px 12px;font-size:14px;min-height:35px;white-space:nowrap}
+#result[data-state=ok]{border-color:#86bcac;background:#fafffb}
+#result[data-state=review]{background:#fffaf0;border-color:#efc67e}
+#result[data-state=review] #summary{color:#864c02}
+#result[data-state=error]{background:#fff8f5;border-color:#dba79e}
+#result[data-state=error] #summary{color:#942d2d}
+progress{width:100%;accent-color:var(--green);height:12px;margin:12px 0 0}
+#numbers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding-top:13px;margin-top:14px;border-top:1px solid var(--rule)}
+#numbers b{display:block;font-size:19px;line-height:1.25;font-weight:650}
+#numbers span{font-size:14px;color:var(--sub)}
+#captionList{max-height:338px;overflow:auto;margin-top:10px;padding:3px 4px}
+#captionList button{display:grid;grid-template-columns:77px minmax(0,1fr);gap:8px;align-items:baseline;width:100%;text-align:left;font-weight:400;color:var(--ink);border:0;border-radius:5px;padding:10px 8px;font-size:15px;overflow-wrap:anywhere}
+#captionList time{font-size:14px;font-variant-numeric:tabular-nums;color:var(--green);font-weight:650}
+#captionList button[aria-current=true]{background:#dff6ea}
+#find{margin-top:12px}
+#captionInfo{font-size:14px;margin-top:4px}
+footer{margin:22px 0;padding:15px 0 25px;border-top:1px solid var(--rule);font-size:14px;color:var(--sub)}
+footer p{margin-top:7px}
+@media(max-width:850px){.columns{grid-template-columns:minmax(290px,1fr) minmax(0,1.25fr);gap:12px}.card{padding:15px}.wrap{width:calc(100% - 30px)}#numbers{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:715px){.columns{grid-template-columns:1fr}.lead{margin:20px 0}.bar{gap:6px}.brand{font-size:19px}.brand small{font-size:12px;padding-left:8px}.private{font-size:13px}.line{flex-wrap:wrap}#empty p{display:none}.card{padding:14px}.lead p{font-size:16px}#empty svg{width:90px}.wrap{width:calc(100% - 24px)}}
+@media(forced-colors:active){#captionList button[aria-current=true]{border:2px solid Highlight}}
+</style>
+</head>
+<body>
+<header><div class="wrap bar"><!--BRAND--><div class="private"><svg aria-hidden="true" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg>Files stay on this device</div></div></header>
+<main class="wrap">
+<div class="lead"><h1>Check a video</h1><p>Review an OpenStage export before you share it. Check the picture, listen to the sound and compare the captions.</p></div>
+<div class="columns">
+<section class="card" aria-labelledby="fileTitle">
+<h2 id="fileTitle">Choose your export</h2>
+<div id="drop"><input type="file" id="filePick" hidden multiple accept=".mp4,.vtt,.srt,.txt">
+<button id="choose">Choose files</button><p>Or drop the MP4 and its caption files here.</p></div>
+<p id="pickerProblem" role="alert"></p>
+<div id="files"></div>
+<label for="target">Compare with</label>
+<select id="target"><option value="">My lesson</option><option value="3">3-minute test · 58 scenes</option><option value="10">10-minute test · 60 scenes</option></select>
+<div class="actions"><button id="run" class="primary" disabled>Check files</button><button id="cancel" hidden>Stop check</button><button id="clear" disabled>Clear</button></div>
+<p id="why">For a text comparison, select the transcript and at least one caption file from the same export.</p>
+</section>
+<div class="stack">
+<section class="card" id="result" aria-labelledby="summary">
+<div class="line"><div role="status"><p id="summary">Ready when you are</p><h2 id="headline">Start with the MP4</h2></div><button id="report" hidden>Save report</button></div>
+<p id="message">The check reads every frame and sound sample. You can play the video here, too.</p>
+<progress hidden max="1" value="0" id="meter" aria-label="Checking the export"></progress>
+<div id="numbers" hidden></div>
+</section>
+<section class="card" aria-label="Movie preview">
+<div id="screen">
+<div id="empty">
+<svg aria-hidden="true" width="164" height="100" viewBox="0 0 164 100" fill="none">
+<rect x="12" y="6" width="140" height="87" rx="11" stroke="#7da6b1" stroke-width="2"/>
+<path d="m73 21 26 15-26 15Z" fill="#51e8a5"/>
+<path d="M50 61h64M59 68h46" stroke="#d3e7e9" stroke-linecap="round" stroke-width="3"/>
+<path d="M25 81h114" stroke="#678e9b" stroke-width="3" stroke-linecap="round"/>
+<path d="M25 81h53" stroke="#51e8a5" stroke-width="3" stroke-linecap="round"/><circle cx="78" cy="81" r="5" fill="#51e8a5"/>
+</svg>
+<h3>Your video will appear here</h3><p>Playback stays local.</p></div>
+<video id="preview" aria-label="Selected lesson" hidden playsinline preload="metadata"></video>
+<div id="controls" role="group" aria-label="Video playback" hidden>
+<button id="play" aria-label="Play" title="Play"><svg aria-hidden="true" viewBox="0 0 20 20"><path id="playIcon" d="M3 1 19 10 3 19Z"/><path id="pauseIcon" hidden d="M3 2H8V18H3ZM12 2H17V18H12Z"/></svg></button>
+<button id="back" aria-label="Previous frame" title="Previous frame"><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M2 2h2v16H2ZM17 2 5 10 17 18Z"/></svg></button>
+<button id="next" aria-label="Next frame" title="Next frame"><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M16 2h2v16h-2ZM3 2 15 10 3 18Z"/></svg></button>
+<input id="scrub" type="range" aria-label="Video frame" min="0" max="1" value="0" step="1">
+<output id="stamp" aria-live="off">0:00.000</output>
+<button id="audio" aria-label="Mute" title="Mute"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 8H6L12 3V21L6 16H2Z"/><g stroke="currentColor" stroke-width="2" fill="none"><path id="loud" d="M15 8Q19 12 15 16M18 5Q25 12 18 19"/><path id="mute" hidden d="m15 9 6 6m0-6-6 6"/></g></svg></button>
+</div>
+</div>
+<p id="now" hidden></p>
+</section>
+<section class="card" id="captions" aria-labelledby="captionTitle" hidden>
+<div class="section-head"><h2 id="captionTitle">Captions</h2><span class="sub" id="count"></span></div>
+<p id="captionInfo">Choose a line to pause on its first frame.</p>
+<input id="find" type="search" aria-label="Search captions" placeholder="Search captions">
+<div id="captionList"></div>
+</section>
+</div>
+</div>
+<footer>Made for OpenStage MP4 files up to ten minutes long. Use desktop Chrome or Edge. <p>No files are uploaded. The optional report includes measurements and check results. Your filenames, script and recordings stay out of the report.</p>
+<p>Playback uses Mediabunny 1.66.8. See Licenses/Mediabunny.txt.</p></footer>
+</main>
+<script id="mediaCode" type="application/octet-stream"><!--LIBRARY--></script>
+<script type="module">
+<!--SCRIPT-->
+</script>
+</body>
+</html>

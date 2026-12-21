@@ -1,8 +1,16 @@
 * text=auto eol=lf
 *.png binary
+*.jpg binary
 *.webp binary
 *.wav binary
 *.ico binary
 *.icns binary
 *.pdf binary
 *.osexplain binary
+*.srt binary
+*.vtt binary
+
+# Preserve the reviewed bytes of imported animation code and third-party notices.
+scene/animated.js -text
+scene/eyes.js -text
+docs/Speech-alignment.txt -text

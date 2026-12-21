@@ -1,0 +1,733 @@
+(async()=>{
+  const invoke=window.__TAURI__.core.invoke, $=id=>document.getElementById(id);
+  const step=window.__CHECK,summary={step};
+  const log=record=>invoke("qa_log",{record:{step,...record}});
+  const check=(ok,reason)=>{if(!ok)throw Error(reason)};
+  const keyCheck=step==="castlesson"||step==="castrevise";
+  // Native QA dispatches shortcuts inside the hidden WebView. The standalone
+  // Chrome exercise drives actual Tab, Space and arrow navigation separately.
+  const command=(node,key="Enter",ctrlKey=true)=>{
+    node.focus();
+    check(document.activeElement===node,"Could not focus "+node.id);
+    const handled=!node.dispatchEvent(new KeyboardEvent("keydown",{key,ctrlKey,bubbles:true,cancelable:true}));
+    check(handled,"Missing shortcut "+key+" on "+node.id);
+    (summary.shortcuts??=[]).push([node.id||node.parentElement.id,key,ctrlKey]);
+  };
+  const wait=async (test,label,seconds=30)=>{
+    const started=Date.now();
+    while(!test()){
+      check(Date.now()-started<seconds*1000,"Timeout waiting for "+label);
+      await new Promise(resolve=>setTimeout(resolve,75));
+    }
+  };
+  const change=(el,value,event="input")=>{
+    if(typeof value==="boolean")el.checked=value;else el.value=value;
+    el.dispatchEvent(new Event(event,{bubbles:true}));
+  };
+  const ready=()=>!$("edit").hidden&&!$("save").disabled&&!$("copy").disabled&&$("steps").children.length>0;
+  const readyOrError=async(test,label,seconds=30)=>{
+    await wait(()=>test()||$("status").classList.contains("problem"),label,seconds);
+    check(test(),label+" failed. "+$("status").textContent);
+  };
+  const pick=async(input,sample,filename)=>{
+    const bytes=await invoke("qa_sample",{sample});
+    const files=new DataTransfer();files.items.add(new File([bytes],filename));
+    $(input).files=files.files;$(input).dispatchEvent(new Event("change",{bubbles:true}));
+  };
+  const capture=async seconds=>{
+    change($("seek"),seconds*1000);
+    const blob=await new Promise(r=>$("board").toBlob(r));
+    await invoke("qa_capture",new Uint8Array(await blob.arrayBuffer()));
+    await log({frame:seconds,width:$("board").width,height:$("board").height});
+  };
+  const saveCopy=async title=>{
+    change($("name"),title);
+    if(keyCheck)command($("quickBackground"),"s");else $("copy").click();
+    await readyOrError(()=>ready()&&$("resultLine").textContent.includes(".osexplain"),"save a copy");
+    check(!$("saved").hidden&&$("open").hidden,"Wrong results for saved project");
+    check($("checkExport").hidden,"Video checker shown for project file");
+    await log({saved:$("resultLine").textContent});
+  };
+  const exportVideo=async bundle=>{
+    if(keyCheck)command($("copy"));else $("save").click();
+    await wait(()=>$("startExport").closest("dialog").open,"open export");
+    change($("exportBundle"),bundle,"change");
+    if(bundle)change($("exportSource"),true,"change");
+    change($("exportPlayer"),true,"change");change($("exportStoryboard"),true,"change");
+    await wait(()=>!$("startExport").disabled,"encoder");
+    await log({encoder:$("encoderReadiness").textContent,bundle});
+    if(keyCheck)command($("exportPreset"));else $("startExport").click();
+    await readyOrError(()=>ready()&&$("resultLine").textContent.includes("exported to"),"export",step==="endurance"?2000:280);
+    check(!$("saved").hidden&&$("open").hidden===bundle,"Wrong export links");
+    check($("checkExport").hidden===bundle,"Wrong check button after export");
+    if(step==="main"&&!bundle)await checkLink("checkExport","Check a video.html");
+    if(keyCheck)check(document.activeElement===$("open"),"Play saved video should have focus");
+    await log({exported:$("resultLine").textContent});
+  };
+  const enter=async sample=>{
+    await pick("file",sample,sample+".osexplain");
+    await readyOrError(ready,"open "+sample);
+    check($("steps").children.length===3,"Expected three scenes");
+  };
+  const home=async()=>{
+    $("back").click();
+    await readyOrError(()=>!$("home").hidden&&!$("import").disabled,"home");
+  };
+  const scene=async index=>{
+    $("steps").children[index].click();
+    await wait(()=>!$("voice").seeking,"seek to scene "+(index+1));
+  };
+  const selectStage=(label,value)=>{
+    const field=$("paneStage").querySelector('select[aria-label="'+label+'"]');
+    check(field,"Missing stage setting "+label);
+    const options=Array.from(field.options,o=>o.value);
+    check(options.includes(value),"Missing "+value+" from "+options);
+    change(field,value,"change");
+    return options;
+  };
+  const teal=async action=>{
+    $("openCharacterStudio").click();
+    await wait(()=>$("characterStudio").open&&!$("animatedPlay").disabled,"character studio");
+    change($("animatedView"),"three-quarter","change");
+    await wait(()=>!$("animatedPlay").disabled,"three-quarter drawing");
+    const options=Array.from($("animatedMovement").options,o=>o.value);
+    check(options.includes("Present")&&options.includes("Cross body")&&options.includes("Wave"),"Missing a turned gesture");
+    check(options.includes("March in place"),"Missing walk cycle in a turned view");
+    change($("animatedMovement"),action,"change");
+    $("applyCharacter").click();
+    await readyOrError(()=>ready()&&!$("characterStudio").open,"apply "+action);
+    return options;
+  };
+  const checkPerformance=cards=>{
+    check(cards.every(c=>c.host==="Woman in teal"&&c.hostRig?.view==="three-quarter"),"Lost a turned view");
+    check(cards.map(c=>c.hostGesture).join(",")==="Wave,At rest,Present","Lost the gesture");
+    check(cards[1].interaction==="Double nod"&&cards[2].interaction==="Curious tilt","Lost a response");
+    check(cards[1].reactionWord===7&&cards[2].reactionWord===undefined,"Lost automatic or word-specific timing");
+    check(cards[1].blocking.shot==="Pan to listener"&&cards[2].blocking.shot==="Reveal both","Lost a camera move");
+    return cards.map(c=>[c.hostGesture,c.blocking.shot,c.interaction??null]);
+  };
+  async function verifyCast(){
+    const a=window.OpenStageActors,id="puppet-blue",view="three-quarter";
+    let fits=0,walks=0;
+    for(const item of a.list){
+      for(const angle of ["front",view,"profile","rear"]){
+        const walking=a.hasViewWalk(item.id,angle);
+        check(walking===!["crutch-user","wheelchair-user"].includes(item.id),"Unexpected walk for "+item.id+" in "+angle);
+        if(walking)walks++;
+      }
+      for(const angle of [view,"profile","rear"]){
+        const available=!!a.hasViewArms(item.id,angle);
+        check(available===!["crutch-user","wheelchair-user"].includes(item.id),"Unexpected arm fit for "+item.id+" in "+angle);
+        if(available)fits++;
+      }
+    }
+    check(fits===108&&walks===144,"Not all standing actors are available");
+    await a.load(id,view);
+    const c=document.createElement("canvas");
+    c.width=a.W;c.height=a.H;
+    const g=c.getContext("2d",{willReadFrequently:true});
+    const x0=(a.W-a.actor(id).views[view].w*a.S)/2;
+    let samples=0,minimum=255;
+    // Sample the repaired side inside the torso contour, clear of the genuine
+    // cutout at the shoulder. Keep the alpha channel intact for this check.
+    for(const pose of ["present","wide","wave","cross","cover"]){
+      for(const progress of [0,.48,1]){
+        a.render(g,id,{view,pose,progress,time:progress*3.5,tilt:-3,talking:true,voice:{form:"Round",level:.5}});
+        const {data}=g.getImageData(Math.round(x0+156*a.S),a.Y+265*a.S,8*a.S,48*a.S);
+        for(let i=3;i<data.length;i+=4){minimum=Math.min(minimum,data[i]);samples++}
+      }
+    }
+    check(samples>0&&minimum>=250,"Blue torso leak. Minimum alpha "+minimum);
+    return {turnedFits:fits,walkingViews:walks,blueSamples:samples,blueMinimumAlpha:minimum};
+  }
+  const warn=[];
+  addEventListener("error",e=>{warn.push(String(e.message));void log({error:e.message,src:e.filename,line:e.lineno})});
+  addEventListener("unhandledrejection",e=>{warn.push(String(e.reason));void log({promise:String(e.reason)})});
+  addEventListener("securitypolicyviolation",e=>{void log({csp:e.violatedDirective,blocked:e.blockedURI.slice(0,80)})});
+  const checkLink=async (id,expected)=>{
+    let opened;
+    const stop=await window.__TAURI__.event.listen("qa-companion",e=>{opened=e.payload});
+    try{
+      $(id).click();
+      await readyOrError(()=>opened===expected,"open "+expected,5);
+      (summary.companions??=[]).push([id,opened]);
+    }finally{stop()}
+  };
+  try{
+    await log({opened:location.pathname,environment:navigator.userAgent,visibility:document.visibilityState});
+    await wait(()=>!$("boot")||$("boot").textContent.startsWith("Could"),"launch");
+    check(!$("boot"),$("boot")?.textContent);
+    await wait(()=>!$("reader").textContent.includes("Finding voices"),"voice list");
+    if(step==="main"){
+      const panel=$("examplesFolder").closest("details");
+      panel.open=true;
+      await checkLink("examplesFolder","Examples");
+      await checkLink("openChecker","Check a video.html");
+      panel.open=false;
+    }
+    summary.actors=window.OpenStageActors.list.length;
+    summary.voices=Array.from($("reader").options,x=>x.text);
+    await log(summary);
+    check(summary.actors===38,"Actor count changed");
+    if(step==="close"){
+      change($("script"),"Keep the shoulder steady. Leave the hand relaxed.");
+      await log({closing:true});
+      await invoke("qa_close");
+      return;
+    }
+    if(["draftlesson","reviselesson","castlesson","castrevise"].includes(step)){
+      const casting=step.startsWith("cast");
+      const before="When a deadline changes",after="When a deadline changes - revised";
+      const practice="A coworker says, “Nobody told me the deadline had changed.” Before you defend yourself, try three steps. First, listen. Let the other person finish, even if you think you know what happened. Second, paraphrase. You might say, “You planned around the original deadline and learned about the change this morning. Did I get that right?” Pause and give your coworker a chance to correct you. Third, agree on the next step. Ask, “Would a calendar update help us both keep track of changes?” Wait for an answer before making a promise. Now imagine you’re the coworker. Which response would make you more willing to speak up next time? Listen, paraphrase and agree on a next step. Try it with someone.";
+      const revise=step==="reviselesson"||step==="castrevise";
+      const time=performance.now();
+      if(casting){
+        check(document.activeElement===$("script"),"Expected focus in the empty script");
+        command($("script"),"/");
+        check($("keyboardHelp").open,"Missing keyboard help");
+        $("closeKeyboard").click();
+      }
+      if(!revise){
+        check(!$("script").value.trim() && !(await invoke("recent")).length,"A new library is required");
+        const voice=Array.from($("reader").options).find(o=>o.value&&o.value!=="silent"&&!o.value.startsWith("avatar:")&&o.text.includes("en-US"));
+        check(voice,"English voice missing");
+        change($("reader"),voice.value,"change");
+        change($("startDesign"),"presenter","change");
+        if(casting){
+          check(!$("initialCast").hidden&&$("initialGuest").hidden,"Missing presenter selector");
+          $("chooseHost").click();
+          await wait(()=>$("browseInitialCast").open,"open presenter gallery");
+          check($("initialCastTiles").children.length===40,"Missing actors");
+          change($("initialCastSearch"),"olive shirt");
+          const choices=$("initialCastTiles").querySelectorAll("button:not([hidden])");
+          check(choices.length===1,"Expected one olive shirt");
+          check(choices[0].tabIndex===0,"No keyboard match");
+          command($("initialCastSearch"),"Enter",false);
+          check($("startHost").value==="Man in olive shirt","Wrong presenter");
+          change($("startHostName"),"Alex");
+        }
+        change($("script"),practice);
+        change($("lessonDraftTitle"),before);
+        if(casting)command($("script"));else $("make").click();
+        await readyOrError(ready,"new narrated lesson",130);
+        await log({buildSeconds:(performance.now()-time)/1000,voice:voice.text,scenes:$("steps").children.length});
+      }else{
+        await wait(()=>document.querySelectorAll(".recentEntry").length>0,"saved lesson");
+        const recent=Array.from(document.querySelectorAll(".recentEntry")).find(r=>r.textContent.includes(before));
+        check(recent,"Missing first lesson after restart");
+        recent.querySelector("button").click();
+        await readyOrError(ready,"open first lesson",90);
+      }
+      await wait(()=>$("voice").readyState>=1,"prepared narration");
+      if(casting)check(document.activeElement===$("play"),"Play should have focus");
+      $("start").click();$("play").click();
+      await wait(()=>!$("voice").paused&&Number($("seek").value)>1100,"first playback");
+      $("play").click();await wait(()=>$("voice").paused,"stopped playback");
+      await capture(1.2);
+      const lookup=async name=>{
+        const rows=await invoke("recent"),item=rows.find(r=>r.title===name);
+        check(item,"Missing project "+name+" in "+rows.map(r=>r.title));
+        return await invoke("load_project",{project:item.id,previous:false})
+      };
+      const original=await lookup(before),n=original.cards.findIndex(c=>c.text.includes("calendar update"));
+      check(n>0 && original.cards.length>n+1,"Missing the sentence to edit");
+      const reference=original.cards.map(c=>c.text).join(" ");
+      check(reference===practice,"Original narration differs. "+reference);
+      summary.words=reference.trim().split(/\s+/).length;
+      summary.scenes=original.cards.length;
+      summary.editScene=n+1;
+      if(casting){
+        command($("play"),"Home",false);
+        for(let i=1;i<=n;i++)command($("steps").children[i-1],"ArrowRight",false);
+        check($("steps").children[n]===document.activeElement&&document.activeElement.tabIndex===0,"Wrong selected scene");
+        await wait(()=>!$("voice").seeking,"seek by keyboard");
+      }else await scene(n);
+      if(revise){
+        $("change").click();
+        const field=$("words"),dialog=field.closest("dialog");
+        await wait(()=>dialog.open&&field.value.includes("calendar update"),"sentence to change");
+        change(field,field.value.replace("calendar update","calendar reminder"));
+        if(casting)command(field);else $("apply").click();
+        await wait(()=>!dialog.open||(!$("apply").disabled&&$("help").textContent.length>0),"new recording",60);
+        check(!dialog.open,"Change failed "+$("help").textContent);
+        await readyOrError(ready,"apply sentence");
+        await scene(n);
+      }
+      const roomIndex=revise?16:1,room=window.openStageLocations[roomIndex];
+      $(casting?"quickBackground":"openBackgrounds").click();
+      await wait(()=>$("backgroundDialog").open,"choose a picture");
+      if($("bgIncluded").getAttribute("aria-pressed")!=="true")$("bgIncluded").click();
+      change($("bgSet"),"","change");
+      change($("bgSearch"),room.name);
+      const button=$("bgGallery").querySelector('button[data-index="'+roomIndex+'"]');
+      check(button&&!button.hidden,"Missing room "+room.name);
+      if(casting){
+        command($("bgSearch"),"ArrowDown",false);
+        check(document.activeElement===button,"Incorrect room shortcut");
+      }
+      button.click();
+      await wait(()=>$("bgName").value===room.name&&!$("applyBackground").disabled,"open "+room.name);
+      if(casting)command(button);else $("applyBackground").click();
+      await readyOrError(()=>ready()&&!$("backgroundDialog").open,"set location");
+      await scene(n);
+      const sampleAt=+$("seek").value/1000+1.3;
+      await capture(sampleAt);
+      await saveCopy(revise?after:before);
+      const saved=await lookup(revise?after:before);
+      const current=saved.cards[n];
+      check(current.background?.id===room.id,"Changed the wrong background");
+      check(saved.cards.length===original.cards.length,"Number of scenes changed");
+      for(const [i,card] of saved.cards.entries()){
+        check(card.take&&card.marks?.length&&card.ms>0,"Missing narration at "+i);
+        if(i!==n)check(JSON.stringify(original.cards[i])===JSON.stringify(card),"Unrelated scene changed "+i);
+      }
+      if(revise)check(current.text.includes("calendar reminder")&&current.take!==original.cards[n].take,"Did not re-record the changed sentence");
+      else check(current.take===original.cards[n].take,"Picture selection changed speech");
+      summary.room=room.name;summary.title=saved.title;summary.sampleAt=sampleAt;
+      summary.durationMs=Number($("seek").max);
+      summary.firstHost=saved.cards[0].host;
+      if(casting)check(saved.cards.every(c=>c.host==="Man in olive shirt"&&c.hostLook?.name==="Alex"),"Presenter lost during lesson creation or edit");
+      await log({...summary,secondsToSave:(performance.now()-time)/1000});
+      await exportVideo(false);
+      summary.totalSeconds=(performance.now()-time)/1000;
+    }else if(step==="continuous"||step==="retained"){
+      const first=step==="continuous";
+      if(first){
+        await pick("audioFile","continuous","Narration.wav");
+        await wait(()=>$("importNote").textContent.includes("Audio ready")||$("importNote").classList.contains("problem"),"read recording",90);
+        check(!$("importNote").classList.contains("problem"),"Import failed");
+        $("make").click();
+      }else{
+        await pick("file","retained","Continuous.osexplain");
+      }
+      await readyOrError(ready,"open one full-length take",120);
+      check($("steps").children.length===1&&Number($("seek").max)===600000,"Lost one-track timing");
+      const title=first?"Continuous narration":"Reopened narration";
+      await saveCopy(title);
+      const row=(await invoke("recent")).find(o=>o.title===title);
+      check(row,"Missing continuous project");
+      const p=await invoke("load_project",{project:row.id,previous:false});
+      const c=p.cards[0];
+      check(c.continuous&&c.untranscribed&&c.take&&c.ms===600000,"Incomplete continuous recording");
+      summary.take=c.take;summary.durationMs=c.ms;summary.reopened=!first;
+      await capture(599.3);
+    }else if(step==="shortfilm"||step==="endurance"){
+      const longer=step==="endurance",expected=longer?60:58,seconds=longer?600:180;
+      const title=longer?"Ten minute check":"Three minute check";
+      const start=performance.now();
+      await pick("file",step,longer?"10-minutes.osexplain":"03-minutes.osexplain");
+      await readyOrError(ready,"open "+expected+" scenes",90);
+      summary.importSeconds=(performance.now()-start)/1000;
+      check($("steps").children.length===expected,"Lost one or more scenes");
+      check(Math.abs(Number($("seek").max)-seconds*1000)<.001,"Scene times have changed");
+      await scene(0);await capture(1.5);
+      await scene(expected-1);await capture(seconds-.7);
+      await saveCopy(title);
+      const row=(await invoke("recent")).find(o=>o.title===title);
+      check(row,"Could not find the saved extended project");
+      const saved=await invoke("load_project",{project:row.id,previous:false});
+      check(saved.cards.length===expected&&saved.cards.every(c=>c.take&&c.text&&c.ms),"Incomplete saved speech");
+      summary.scenes=expected;
+      summary.words=saved.cards.map(c=>c.text).join(" ").trim().split(/\s+/).length;
+      summary.durationMs=Number($("seek").max);
+      await log(summary);
+      await scene(0);
+      const exportStart=performance.now();
+      await exportVideo(false);
+      summary.exportSeconds=(performance.now()-exportStart)/1000;
+    }else if(step==="tour"){
+      await pick("file","tour","Location-tour.osexplain");
+      await readyOrError(ready,"open 22 scenes",90);
+      check($("steps").children.length===22,"Expected a stage for each location");
+      await scene(0);
+      await capture(1.4);
+      await scene(9);
+      await capture(37.6);
+      await scene(21);
+      await capture(86.4);
+      await saveCopy("Location tour");
+      const row=(await invoke("recent")).find(o=>o.title==="Location tour");
+      check(row,"Missing scene library");
+      const p=await invoke("load_project",{project:row.id,previous:false});
+      check(p.backgrounds.length===22,"Missing locations");
+      summary.rooms=p.cards.map(c=>c.background.id);
+      check(new Set(summary.rooms).size===22,"Missing cast shot");
+      summary.cover=p.cards.filter(c=>c.hostGesture==="Cover face"||c.guestGesture==="Cover face").length;
+      summary.wrists=p.cards.filter(c=>c.hostRig?.wrists||c.guestRig?.wrists).length;
+      check(summary.wrists>0,"Missing wrist adjustments");
+      await exportVideo(false);
+    }else if(step==="locations"){
+      await enter("locations");
+      await capture(1.5);
+      $("openBackgrounds").click();
+      await wait(()=>$("backgroundDialog").open,"backgrounds");
+      check($("bgItems").children.length===3,"Three saved photos expected");
+      check($("bgName").value==="Counseling office","Initial room mismatch");
+      $("bgIncluded").click();
+      const gallery=$("bgGallery");
+      summary.count=gallery.children.length;
+      check(summary.count===52,"Expected 52 included rooms");
+      change($("bgSearch"),"dormitory");
+      check(gallery.querySelector("button:not([hidden])")?.dataset.index==="10","Earlier room missing");
+      change($("bgSearch"),"");
+      change($("bgSet"),"3","change");
+      const set=Array.from(gallery.querySelectorAll("button:not([hidden])"));
+      check(set.length===22&&set[0].dataset.index==="30","Third set is incomplete");
+      summary.newRooms=[];
+      for(const button of set){
+        const position=Number(button.dataset.index),room=window.openStageLocations[position];
+        button.click();
+        await wait(()=>$("bgName").value===room.name&&!$("applyBackground").disabled,"load "+room.name);
+        await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
+        check(+$("backgroundFloor").value===room.floor,"Unexpected floor for "+room.name);
+        check(+$("backgroundAnchorX").value===room.x,"Unexpected crop for "+room.name);
+        check($("bgResolution").textContent.includes("4096 × 1024"),"Incomplete location resolution");
+        const v=$("bgFrame"),ctx=v.getContext("2d");
+        const data=ctx.getImageData(0,0,v.width,v.height).data;
+        const digest=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",data)),n=>n.toString(16).padStart(2,"0")).join("");
+        summary.newRooms.push({id:room.id,position:position+1,name:room.name,frame:digest});
+      }
+      check(new Set(summary.newRooms.map(o=>o.frame)).size===22,"Duplicate preview");
+      change($("bgSearch"),"forest clearing");
+      const results=gallery.querySelectorAll("button:not([hidden])");
+      check(results.length===1&&results[0].dataset.index==="42","Keyword lookup failed");
+      const first=results[0].dataset.id;
+      results[0].click();
+      await wait(()=>$("bgName").value==="Forest clearing"&&!$("applyBackground").disabled,"choose new room");
+      check($("backgroundFloor").value==="73","Unexpected floor");
+      $("applyBackground").click();
+      await readyOrError(()=>ready()&&!$("backgroundDialog").open,"replace the background");
+      await capture(1.5);
+      await saveCopy("Location rehearsal");
+      const row=(await invoke("recent")).find(r=>r.title==="Location rehearsal");
+      check(row,"Missing saved project");
+      const data=await invoke("load_project",{project:row.id,previous:false});
+      summary.backgrounds=data.backgrounds.map(b=>b.name);
+      check(data.backgrounds.length===4&&data.cards[0].background.id===first,"Missing original or new artwork");
+      await exportVideo(false);
+    }else if(step==="reopen"){
+      const rows=await invoke("recent");
+      const row=rows.find(r=>r.title==="Location rehearsal");
+      check(row,"Missing lesson after restart");
+      const versions=await invoke("project_versions",{project:row.id});
+      check(versions.length>=2&&versions.every(v=>v.state==="ready"),"Missing media or earlier versions");
+      await wait(()=>document.querySelectorAll(".recentEntry").length===rows.length,"recent list");
+      const entry=Array.from(document.querySelectorAll(".recentEntry")).find(e=>e.textContent.includes(row.title));
+      entry.querySelector("button").click();await readyOrError(ready,"open recent");
+      await capture(1.5);
+      $("previous").click();
+      await wait(()=>$("recoveryVersions").querySelectorAll("button").length===versions.length,"recoveries");
+      $("recoveryVersions").querySelector("button").click();
+      await readyOrError(()=>ready()&&$("name").value.includes("(Recovered)"),"recover latest");
+      await capture(1.5);
+      const data=await invoke("load_project",{project:row.id,previous:false});
+      const recovered=(await invoke("recent")).find(r=>r.title.includes("(Recovered)"));
+      check(recovered&&recovered.id!==row.id,"Independent recovery missing");
+      const copy=await invoke("load_project",{project:recovered.id,previous:false});
+      check(JSON.stringify(copy.backgrounds)===JSON.stringify(data.backgrounds),"Changed library");
+      check(JSON.stringify(copy.cards)===JSON.stringify(data.cards),"Changed framing");
+      await exportVideo(true);
+      summary.restored=copy.backgrounds.length;
+    }else if(step==="performance"||step==="roundtrip"){
+      if(step==="performance"){
+        await enter("locations");
+        summary.turnedGestures=await teal("Wave");
+        await scene(1);
+        await teal("At rest");
+        $("openDirection").click();
+        check(!!$("dialogueDirection")&&!$("paneStage").hidden,"Dialogue and camera shortcut failed");
+        summary.camera=selectStage("Camera","Pan to listener");
+        for(const item of ["Push to speaker","Reveal both","Pan to listener","Pan to speaker","Follow dialogue"])
+          check(summary.camera.includes(item),"Missing shot "+item);
+        summary.listeners=selectStage("Listener response","Double nod");
+        selectStage("React on","8 · report");
+        for(const item of ["No added motion","Attentive","Nod","Double nod","Curious tilt"])
+          check(summary.listeners.includes(item),"Missing response "+item);
+        await scene(2);
+        await teal("Present");
+        $("showStage").click();
+        selectStage("Camera","Reveal both");
+        selectStage("Listener response","Curious tilt");
+        await saveCopy("Camera rehearsal");
+      }else{
+        await enter("performance");
+        await scene(1);
+        $("showStage").click();
+        check($("paneStage").querySelector('select[aria-label="Camera"]').value==="Pan to listener","Reopened camera");
+        check($("paneStage").querySelector('select[aria-label="Listener response"]').value==="Double nod","Reopened listener");
+        check($("paneStage").querySelector('select[aria-label="React on"]').value==="8 · report","Reopened listener timing");
+        await saveCopy("Imported performance");
+      }
+      const row=(await invoke("recent")).find(r=>r.title===(step==="performance"?"Camera rehearsal":"Imported performance"));
+      const data=await invoke("load_project",{project:row.id,previous:false});
+      summary.settings=checkPerformance(data.cards);
+      if(step==="roundtrip"){
+        // Keep the visible title identical for preview and export comparisons.
+        change($("name"),"Camera rehearsal");
+      }
+      // The editor slider advances in 10 ms steps. Every 100 ms also falls
+      // exactly on an exported frame at 30 fps, including during fast pans.
+      for(const time of [1.4,5.1,7.4,8.9,10.7,12.3,14.8])await capture(time);
+      if(step==="roundtrip")await exportVideo(false);
+    }else if(step==="walk"||step==="walkagain"){
+      summary.embedded=!!$("walkExample");
+      if(step==="walk"&&summary.embedded){
+        check(!$("walkExample").disabled,"Missing walking lesson");
+        $("walkExample").click();
+      }else{
+        await pick("file","performance","Walking.osexplain");
+      }
+      await readyOrError(ready,"open walking lesson",60);
+      summary.scenes=$("steps").children.length;
+      summary.title=$("name").value;
+      summary.duration=Number($("seek").max)/1000;
+      check(summary.duration>3&&summary.scenes>0,"Walking lesson missing narration");
+      await wait(()=>$("voice").readyState>=2,"narration loaded");
+      $("voice").muted=true;
+      $("play").click();
+      await wait(()=>!$("voice").paused&&Number($("seek").value)>750,"moving playhead");
+      $("play").click();
+      await wait(()=>$("voice").paused,"pause");
+      summary.playedThrough=Number($("seek").value);
+      await log({playedThrough:summary.playedThrough});
+      summary.turnMenus=[];
+      for(let i=0;i<summary.scenes;i++){
+        await scene(i);
+        if(!$("openWalk")||$("openWalk").disabled)continue;
+        $("openWalk").click();
+        const box=$("walkDirection");
+        if(!box||$("paneStage").hidden)continue;
+        for(const field of box.querySelectorAll('select[aria-label="Turn to"]')){
+          summary.turnMenus.push({scene:i+1,value:field.value,options:Array.from(field.options,x=>x.text)});
+        }
+      }
+      check(summary.turnMenus.some(c=>c.options.length>1),"No selectable turns on the stage");
+      await scene(0);
+      $("openWalk").click();
+      const turn=()=>$("walkDirection")?.querySelector('select[aria-label="Turn to"]');
+      const initial=turn().value;
+      if(step==="walk"){
+        const other=initial==="Face left"?"Face right":"Face left";
+        selectStage("Turn to",other);
+        await readyOrError(()=>ready()&&turn()?.value===other,"turn away from partner");
+        $("undo").click();
+        await readyOrError(()=>ready()&&turn()?.value===initial&&!$("redo").disabled,"undo turn");
+        summary.undo=[initial,other,turn().value];
+      }
+      // The export and the board must both omit burned-in captions for this comparison.
+      if($("cc").getAttribute("aria-pressed")!=="false")$("cc").click();
+      if($("burn").checked)change($("burn"),false,"change");
+      if(step==="walk")await saveCopy(summary.title);
+      const rows=(await invoke("recent")).filter(r=>r.title===summary.title);
+      check(rows.length===(step==="walk"?1:2),"Independent walking project missing");
+      const cards=[];
+      for(const entry of rows){
+        const data=await invoke("load_project",{project:entry.id,previous:false});
+        check(data.cards.length===summary.scenes,"Lost scenes after saving");
+        cards.push(JSON.stringify(data.cards));
+      }
+      check(new Set(cards).size===1,"Stage directions changed after the portable round trip");
+      summary.copies=cards.length;
+      // Every tenth of a second lands on both a slider step and an encoded frame.
+      const marks=new Set([.2,1.4,1.6,1.8,2.2,2.9,3.1,3.8,4.5,4.7,5,6.4,8.9,10.1,11.9,12.4,12.8,13.4,14.3,15.3,16.1,16.9,18.4,20.3].filter(t=>t<summary.duration));
+      for(const t of [...marks].sort((a,b)=>a-b))await capture(t);
+      if(step==="walkagain")await exportVideo(false);
+    }else if(step==="film"){
+      summary.cast=await verifyCast();
+      $("filmExample").click();
+      await readyOrError(ready,"open sample movie",60);
+      summary.scenes=$("steps").children.length;
+      for(const time of [1.5,3.25,5.0,8.3,21.2,33.18,40.2,48.8])await capture(time);
+      check(summary.scenes>0,"Movie has no scenes");
+      const title=$("name").value;
+      await saveCopy(title);
+      const row=(await invoke("recent")).find(r=>r.title===title);
+      const data=await invoke("load_project",{project:row.id,previous:false});
+      summary.shots=[...new Set(data.cards.map(c=>c.blocking?.shot))];
+      summary.responses=[...new Set(data.cards.map(c=>c.interaction).filter(Boolean))];
+      check(summary.shots.some(s=>["Push to speaker","Reveal both","Pan to listener","Pan to speaker","Follow dialogue"].includes(s)),"Film does not use a new shot");
+      check(summary.responses.length,"Film does not contain a listener response");
+      summary.images=data.backgrounds.length;
+      check(summary.images>0,"Missing artwork");
+      await exportVideo(false);
+    }else if(step==="coverage"){
+      const actors=window.OpenStageActors;
+      const frame=document.createElement("canvas"),sheet=document.createElement("canvas");
+      frame.width=520;frame.height=500;
+      const ctx=frame.getContext("2d",{willReadFrequently:true});
+      sheet.width=1800;sheet.height=2128;
+      const atlas=sheet.getContext("2d");
+      let renders=0;
+      const poses=[["wide",1],["cross",1],["raise",1],["cover",0],["cover",.25],["cover",.5],["cover",.75],["cover",1],["shoulder",.6]];
+      for(const [i,actor] of actors.list.entries()){
+        await actors.load(actor.id);
+        const still=actor.id==="crutch-user";
+        const group=still?[["neutral",0],["nod",.25],["nod",.5]]:poses;
+        if(i%10===0){
+          atlas.fillStyle="#e8f0f3";atlas.fillRect(0,0,sheet.width,sheet.height);
+          atlas.fillStyle="#14354c";atlas.font="bold 25px Segoe UI";
+          atlas.fillText("OpenStage   /   Shoulders   •   "+(1+Math.floor(i/10))+" of 4",28,37);
+          atlas.font="20px Segoe UI";
+          atlas.fillText("Wide arms, Cross body and Cover face from top to bottom. The crutch user nods with both hands supported.",505,37,1260);
+        }
+        const x=(i%5)*360,y=Math.floor(i%10/5)*1030+60;
+        atlas.fillStyle="#173951";atlas.font="bold 19px Segoe UI";
+        atlas.fillText(actor.name,x+10,y+30,335);
+        for (const [j,[pose,progress]] of group.entries()){
+          ctx.clearRect(0,0,frame.width,frame.height);
+          check(actors.draw(ctx,actor.id,0,0,520,500,{pose,progress,time:progress*.78}),"Missing pose "+actor.id);
+          const rgb=ctx.getImageData(0,0,520,500).data;
+          let opaque=0;
+          for(let p=3;p<rgb.length;p+=16)if(rgb[p]>200)opaque++;
+          check(opaque>1800,actor.id+" is incomplete at "+pose);
+          renders++;
+          const row=(still?[0,1,2]:[0,1,7]).indexOf(j);
+          if(row>=0) {
+            const shift=actor.id==="wheelchair-user"?35:0;
+            atlas.fillStyle=row%2?"#f6fafb":"#edf4f6";atlas.fillRect(x+6,y+40+row*326,348,318);
+            atlas.drawImage(frame,20,shift,480,435,x+8,y+43+row*326,344,312);
+          }
+        }
+        if(i%10===9||i===actors.list.length-1){
+          const blob=await new Promise(r=>sheet.toBlob(r));
+          await invoke("qa_capture",new Uint8Array(await blob.arrayBuffer()));
+          await log({through:actor.name,renders});
+        }
+      }
+      summary.renders=renders;
+    }else if(step==="angles"){
+      const studio=async()=>{
+        $("openCharacterStudio").click();
+        await wait(()=>$("characterStudio").open&&!$("animatedPlay").disabled,"load direction controls");
+      };
+      await enter("eyes");
+      await studio();
+      $("animatedEyeZoom").click();
+      await wait(()=>$("animatedEyeZoom").getAttribute("aria-pressed")==="true","open eye close-up");
+      check($("animatedEyeStyle").value==="white","Maya's white eye style missing");
+      const cues=$("animatedCues");
+      summary.cues=cues.children.length;
+      check(summary.cues===4,"Expected four eye cues");
+      cues.querySelector('[data-at="1620"] button').click();
+      await wait(()=>$("animatedSetCue").textContent.includes("1.62"),"seek to saved blink");
+      check($("animatedEyeZoom").getAttribute("aria-pressed")==="true","Missing eye close-up");
+      $("cancelCharacter").click();
+      await wait(()=>!$("characterStudio").open,"leave eye study");
+      await saveCopy("Eye directions");
+      await home();
+      await enter("turns");
+      await studio();
+      check($("animatedView").value==="three-quarter"&&$("animatedMovement").value==="Nod","Missing turned nod");
+      for(const view of ["profile","rear","front","three-quarter"]){
+        change($("animatedView"),view,"change");
+        await wait(()=>!$("animatedPlay").disabled,"load "+view);
+        const visible=!!$("animatedEyeZoom").getClientRects().length;
+        check(visible===(view!=="rear"),"Eye availability in "+view);
+      }
+      $("cancelCharacter").click();
+      await wait(()=>!$("characterStudio").open,"leave view study");
+      for(const t of [1.23,1.62,1.93,7.33,12.15])await capture(t);
+      await saveCopy("Turned conversation");
+      await exportVideo(false);
+      const projects=await invoke("recent");
+      const row=projects.find(r=>r.title==="Turned conversation");
+      const saved=await invoke("load_project",{project:row.id,previous:false});
+      summary.views=saved.cards.map(c=>[c.hostRig?.view,c.guestRig?.view]);
+      check(summary.views[0][0]==="three-quarter"&&summary.views[1][1]==="profile"&&
+        summary.views[2][0]==="profile"&&summary.views[2][1]==="three-quarter","Lost a direction");
+      const a=window.OpenStageActors,t=document.createElement("canvas"),ctx=t.getContext("2d",{willReadFrequently:true});
+      t.width=a.W;t.height=a.H;
+      let poses=0,eyes=0;
+      for(const {id}of a.list)for(const view of ["front","three-quarter","profile","rear"]){
+        await a.load(id,view);
+        for(const blink of [0,1]){
+          const stats=a.render(ctx,id,{view,pose:"nod",tilt:blink?4:-5,progress:.35,blink,gaze:1,voice:{level:.85,form:"Open"}});
+          check(stats&&!stats.folds&&stats.neck,"Invalid pose "+id+" "+view);
+          if(view==="rear")check(!stats.face,"Unexpected rear face");
+          else if(view!=="front"&&window.RigFace.humanEyes(id)){
+             const count=stats.face.eyes.length;
+             check(count===(view==="profile"?1:2),"Eye count "+id);
+             eyes+=count;
+          }
+          poses++;
+        }
+      }
+      summary.poses=poses;summary.eyes=eyes;
+      check(poses===304&&eyes===192,"Missing poses");
+    }else if(step==="main"){
+      await enter("olive");
+      await capture(3.1);
+      await saveCopy("Olive sleeve check");
+      await exportVideo(false);
+      await home();
+      await enter("pair");
+      await capture(2.3);
+      await saveCopy("Maya and Eli");
+      await exportVideo(true);
+      await home();
+      const campus=window.openStageCampus;
+      check(campus?.complete && campus.naturalWidth>0 && campus.naturalHeight>0,"Missing classroom");
+      summary.campus=[campus.naturalWidth,campus.naturalHeight];
+      summary.classrooms=[];
+      for(const button of ["animatedExample","peopleExample"]){
+        $(button).click();
+        await readyOrError(ready,button);
+        await capture(7);
+        summary.classrooms.push(button);
+        if(button==="animatedExample")await home();
+      }
+      const recent=await invoke("recent");
+      check(recent.length>=3,"Missing saved lessons");
+      summary.projects=recent.map(r=>r.title);
+    }else if(step==="restart"){
+      const rows=await invoke("recent");
+      const row=rows.find(r=>r.title==="Maya and Eli");
+      check(row,"Missing lesson after restart");
+      const versions=await invoke("project_versions",{project:row.id});
+      check(versions.length>=2&&versions.every(v=>v.state==="ready"),"Missing version or media");
+      await wait(()=>document.querySelectorAll(".recentEntry").length===rows.length,"recent list");
+      const entry=Array.from(document.querySelectorAll(".recentEntry")).find(e=>e.textContent.includes(row.title));
+      entry.querySelector("button").click();await readyOrError(ready,"open recent");
+      await capture(2.3);
+      $("previous").click();
+      await wait(()=>$("recoveryVersions").querySelectorAll("button").length===versions.length,"available recoveries");
+      const list=$("recoveryVersions").querySelectorAll("button");
+      list[1].click();
+      await readyOrError(()=>ready()&&$("name").value.includes("(Recovered)"),"recover original");
+      await capture(2.3);
+      const after=await invoke("recent");
+      check(after.length===rows.length+1,"Recovery did not create a new lesson");
+      const data=await invoke("load_project",{project:row.id,previous:false});
+      const copy=await invoke("load_project",{project:after.find(p=>p.title.includes("(Recovered)")).id,previous:false});
+      check(data.title===row.title && copy.id!==data.id && copy.soundtrack.take===data.soundtrack.take,"Recovery mixed project identities or music");
+      check(JSON.stringify(copy.cards)===JSON.stringify(data.cards),"Recovered pose or dialogue is different");
+      summary.restored=versions.length;
+    }else if(step==="voice"){
+      const selected=Array.from($("reader").options).find(o=>o.value&&!o.value.startsWith("avatar:")&&o.value!=="silent"&&o.text.includes("en-US"));
+      check(selected,"Windows voice required");
+      change($("reader"),selected.value,"change");
+      await pick("scriptFile","script","script.docx");
+      await wait(()=>$("script").value||!$("reviewScript").hidden,"Word script");
+      if(!$("reviewScript").hidden)$("replaceText").click();
+      check($("script").value.includes("Listen carefully"),"Script did not import");
+      $("make").click();await readyOrError(ready,"local narration",60);
+      await saveCopy("Windows narration");
+      const row=(await invoke("recent")).find(r=>r.title==="Windows narration");
+      const p=await invoke("load_project",{project:row.id,previous:false});
+      const speech=await invoke("get_take",{project:row.id,digest:p.cards[0].take});
+      const {decode,rate}=await import("./scene/export.js");
+      const audio=await decode(speech);
+      const data=audio.getChannelData(0);
+      check(data.some(x=>Math.abs(x)>.05),"Silent Windows recording");
+      await log({recorded:selected.text,duration:audio.duration,scenes:p.cards.length});
+      const {alignRecording}=await import("./scene/localSync.js");
+      const aligned=await alignRecording({beats:[{narration:p.cards[0].text}]},data,rate,new AbortController().signal);
+      summary.aligned=JSON.stringify(aligned).slice(0,400);
+    }
+    check(!warn.length, "Unhandled errors. "+warn.join(", "));
+    await log({...summary,done:true});
+  }catch(error){
+    await log({done:false,error:String(error),trace:error?.stack,
+      startup:$("boot")?.textContent,notice:$("status")?.textContent,import:$("importNote")?.textContent,encoder:$("encoderReadiness")?.textContent});
+  }
+})()

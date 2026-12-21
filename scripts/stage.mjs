@@ -19,4 +19,6 @@ copyFileSync("node_modules/mediabunny/dist/bundles/mediabunny.min.mjs","dist/med
 copyFileSync("node_modules/mediabunny/LICENSE","dist/mediabunny-license.txt");
 const mod=readFileSync("dist/export.js","utf8");
 writeFileSync("dist/export.js",mod.replace('from "mediabunny"','from "./mediabunny.js"'));
+await import("./stage-desktop.mjs");
+await import("../tools/video-check/build.mjs");
 

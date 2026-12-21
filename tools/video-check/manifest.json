@@ -1,0 +1,26 @@
+{
+  "library": "e3792bdb58f6ea8de3d74a30b380057661a7621447a54df21090a0b3c8da8d8b",
+  "version": "1.66.8",
+  "expectations": {
+    "3": {
+      "frames": 5400,
+      "words": 464,
+      "captions": 62,
+      "transcript": "e55484681b5c684db66c36bc5e9935a252391f8f20ce748401c2fa498cb8c567",
+      "track": "c6f8dc898f003b784d096bae3999bd145d782276a7bf1ae79eeb18db8edc1da7"
+    },
+    "10": {
+      "frames": 18000,
+      "words": 1440,
+      "captions": 132,
+      "transcript": "755d6d60e1a22fff38a6c74b963fd3046fcad873512a1b444328103ee4b75609",
+      "track": "e28ef190dd34637ec585d2d5db02c74017ab2f66d3c001bb92dec444082a259f"
+    }
+  },
+  "examples": {
+    "examples/03-minutes.osexplain": "44d9e51efbe68ca0af8de399bf02a132cb4453a402ea02c66cc444b49a15d063",
+    "examples/10-minutes.osexplain": "efb79b9ffaad1232a700ba579bd09fdc0fa70850352d1737cee911e626c9db50",
+    "examples/Olive/First-draft.osexplain": "5003b77176d41181c0dad8d2abf8c0f965589e48e97b188e34882ea8851eb075",
+    "examples/Olive/Revised-lesson.osexplain": "982c3dd2c2eacf54d7a1f5feef537389028449deb14c7aa7ee0edf12218250bf"
+  }
+}

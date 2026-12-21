@@ -1,6 +1,6 @@
 [package]
 name = "openstage-explainer"
-version = "0.10.6"
+version = "0.95.2"
 edition = "2021"
 license = "Apache-2.0"
 description = "OpenStage Explainer desktop scene preview"
@@ -13,16 +13,17 @@ tauri = { version = "=2.13.0", features = [] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 
-zip = { version = "=9.0.5", default-features = false }
+zip = { version = "=9.0.5", default-features = false, features = ["deflate-flate2"] }
 png = "0.18"
 sha2 = "0.10"
 
 
 [target.'cfg(windows)'.dependencies]
-windows = { version = "=0.62.2", features = ["Win32_Media_MediaFoundation","Win32_System_Com","Win32_System_WinRT","Media_Core","Media_SpeechSynthesis","Storage_Streams","Foundation"] }
+windows = { version = "=0.62.2", features = ["Win32_Media_MediaFoundation", "Win32_System_Com", "Win32_System_WinRT", "Media_Core", "Media_SpeechSynthesis", "Storage_Streams", "Foundation"] }
 
 [features]
 custom-protocol = ["tauri/custom-protocol"]
+qa = []
 
 [profile.release]
 opt-level = 1

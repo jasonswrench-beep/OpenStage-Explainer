@@ -12,6 +12,38 @@ use tauri::{
 };
 
 static WRITER: Mutex<()> = Mutex::new(());
+
+// The editor writes a 44-byte PCM header and 44,100 mono i16 samples per
+// second. A single continuous ten-minute take needs 52,920,044 bytes.
+// Preserve the old 32 MB bound for other WAV encodings and keep the 64 MB
+// aggregate audio limit on portable projects.
+const MAX_TAKE_BYTES: usize = 44 + 600 * 44_100 * 2;
+
+fn valid_take_header(wave: &[u8], size: usize) -> bool {
+    if !(44..=MAX_TAKE_BYTES).contains(&size)
+        || wave.len() < 44 || &wave[..4] != b"RIFF" || &wave[8..12] != b"WAVE"
+    {
+        return false;
+    }
+    if size <= 32_000_000 {
+        return true;
+    }
+    let u32_at = |offset: usize| {
+        u32::from_le_bytes(wave[offset..offset + 4].try_into().unwrap()) as usize
+    };
+    size % 2 == 0
+        && u32_at(4) == size - 8
+        && &wave[12..16] == b"fmt "
+        && u32_at(16) == 16
+        && wave[20..24] == [1, 0, 1, 0]
+        && u32_at(24) == 44_100
+        && u32_at(28) == 88_200
+        && wave[32..36] == [2, 0, 16, 0]
+        && &wave[36..40] == b"data"
+        && u32_at(40) == size - 44
+}
+pub mod backgrounds;
+pub mod recovery;
 fn id(key: &str, n: usize) -> bool {
     key.len() == n && key.bytes().all(|b| b.is_ascii_hexdigit())
 }
@@ -56,6 +88,7 @@ fn checkpoint(dir: &Path, data: &Value) -> Result<(), String> {
     {
         return Err("Invalid project".into());
     }
+    backgrounds::validate(dir, data)?;
     fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     let now = number();
     let temp = dir.join(format!("{now}.tmp"));
@@ -115,11 +148,7 @@ pub fn put_take(app: AppHandle, request: Request<'_>) -> Result<String, String> 
     let InvokeBody::Raw(bytes) = request.body() else {
         return Err("Expected audio".into());
     };
-    if bytes.len() < 76
-        || bytes.len() > 32_000_000
-        || &bytes[32..36] != b"RIFF"
-        || &bytes[40..44] != b"WAVE"
-    {
+    if bytes.len() < 76 || !valid_take_header(&bytes[32..], bytes.len() - 32) {
         return Err("Invalid WAV recording".into());
     }
     let dir = folder(
@@ -141,21 +170,46 @@ pub fn put_take(app: AppHandle, request: Request<'_>) -> Result<String, String> 
 }
 #[tauri::command]
 pub fn get_take(app: AppHandle, project: String, digest: String) -> Result<Response, String> {
-    if !id(&digest, 64) {
+    read_audio(&folder(&app, &project)?, &digest).map(Response::new)
+}
+fn read_audio(dir: &Path, digest: &str) -> Result<Vec<u8>, String> {
+    if !id(digest, 64) {
         return Err("Invalid take".into());
     }
-    let p = folder(&app, &project)?
-        .join("takes")
-        .join(format!("{}.wav", digest));
+    let p = dir.join("takes").join(format!("{}.wav", digest));
+    if !(44..=MAX_TAKE_BYTES as u64).contains(&fs::metadata(&p).map_err(|e| e.to_string())?.len()) {
+        return Err("Invalid recording size.".into());
+    }
     let b = fs::read(p).map_err(|e| e.to_string())?;
-    if format!("{:x}", Sha256::digest(&b)) != digest {
+    if !valid_take_header(&b, b.len()) || format!("{:x}", Sha256::digest(&b)) != digest
+    {
         return Err("The recording changed on disk.".into());
     }
-    Ok(Response::new(b))
+    Ok(b)
 }
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn full_length_editor_recording_and_bounds() {
+        let mut header = [0u8; 44];
+        header[..4].copy_from_slice(b"RIFF");
+        header[8..16].copy_from_slice(b"WAVEfmt ");
+        header[20..24].copy_from_slice(&[1, 0, 1, 0]);
+        header[32..36].copy_from_slice(&[2, 0, 16, 0]);
+        header[36..40].copy_from_slice(b"data");
+        for (offset, n) in [(4, MAX_TAKE_BYTES - 8), (16, 16), (24, 44100), (28, 88200), (40, MAX_TAKE_BYTES - 44)] {
+            header[offset..offset + 4].copy_from_slice(&(n as u32).to_le_bytes());
+        }
+        assert_eq!(MAX_TAKE_BYTES, 52_920_044);
+        assert!(valid_take_header(&header, MAX_TAKE_BYTES));
+        assert!(!valid_take_header(&header, MAX_TAKE_BYTES + 2));
+        assert!(!valid_take_header(&header, MAX_TAKE_BYTES - 2));
+        assert!(!valid_take_header(&header[..43], MAX_TAKE_BYTES));
+        header[22] = 2;
+        assert!(!valid_take_header(&header, MAX_TAKE_BYTES));
+        assert!(valid_take_header(&header, 32_000_000));
+    }
     #[test]
     fn retain_five_and_recover() {
         let d = std::env::temp_dir().join(format!("explainer-test-{}", number()));
@@ -209,6 +263,15 @@ fn assets(p: &Value) -> Result<Vec<String>, String> {
             keys.push(key);
         }
     }
+    if let Some(music) = p.get("soundtrack") {
+        let digest = music["take"]
+            .as_str()
+            .filter(|s| id(s, 64))
+            .ok_or("Invalid music reference")?;
+        if !keys.iter().any(|key| key == digest) {
+            keys.push(digest.to_owned());
+        }
+    }
     Ok(keys)
 }
 fn portable_bytes(dir: &Path, p: &Value) -> Result<Vec<u8>, String> {
@@ -222,30 +285,48 @@ fn portable_bytes(dir: &Path, p: &Value) -> Result<Vec<u8>, String> {
     let mut total = 0;
     for key in assets(p)? {
         let rel = format!("takes/{key}.wav");
-        let wav = fs::read(dir.join(&rel)).map_err(|e| e.to_string())?;
+        let wav = read_audio(dir, &key)?;
         total += wav.len();
-        if total > 64_000_000 || format!("{:x}", Sha256::digest(&wav)) != key {
+        if total > 64_000_000 {
             return Err("Recording verification or size check failed".into());
         }
         zip.start_file(rel, opt).map_err(|e| e.to_string())?;
         std::io::Write::write_all(&mut zip, &wav).map_err(|e| e.to_string())?;
     }
-    Ok(zip.finish().map_err(|e| e.to_string())?.into_inner())
+    let mut total = 0;
+    for key in backgrounds::ids(p)? {
+        let (image, ext) = backgrounds::read(dir, key)?;
+        total += image.len();
+        backgrounds::check_total(total)?;
+        zip.start_file(format!("backgrounds/{key}.{ext}"), opt)
+            .map_err(|e| e.to_string())?;
+        std::io::Write::write_all(&mut zip, &image).map_err(|e| e.to_string())?;
+    }
+    let result = zip.finish().map_err(|e| e.to_string())?.into_inner();
+    if result.len() > 160_000_000 {
+        return Err("Remove unused media to keep the project under 160 MB.".into());
+    }
+    Ok(result)
 }
 fn import(dir: &Path, project: &str, bytes: &[u8]) -> Result<Value, String> {
     use std::io::{Cursor, Read};
-    if bytes.len() > 70_000_000 || dir.exists() {
+    if bytes.len() > 160_000_000 || dir.exists() {
         return Err("Choose a new project or smaller file.".into());
     }
     let mut zip =
         zip::ZipArchive::new(Cursor::new(bytes)).map_err(|_| "This is not a portable lesson.")?;
-    if zip.len() > 91 {
+    if zip.len() > 124 {
         return Err("Too many assets".into());
     }
+    let names = zip
+        .file_names()
+        .map(|name| name.map(|value| value.into_owned()))
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|_| "This lesson contains an unreadable file name.")?;
     let mut read = |name: &str, limit: u64| -> Result<Vec<u8>, String> {
         let f = zip.by_name(name).map_err(|_| "Missing entry")?;
         if f.compression() != zip::CompressionMethod::Stored || f.size() > limit {
-            return Err("Unsupported recording".into());
+            return Err("Unsupported or oversized asset".into());
         }
         let mut data = vec![];
         f.take(limit + 1)
@@ -259,6 +340,7 @@ fn import(dir: &Path, project: &str, bytes: &[u8]) -> Result<Value, String> {
     let mut data: Value = serde_json::from_slice(&read("project.json", 4_000_000)?)
         .map_err(|_| "Invalid manifest")?;
     let keys = assets(&data)?;
+    let photos = backgrounds::import_names(&names, &data)?;
     data["id"] = Value::from(project);
     fs::create_dir_all(dir.parent().ok_or("Missing folder")?).map_err(|e| e.to_string())?;
     fs::create_dir(dir).map_err(|e| e.to_string())?;
@@ -267,17 +349,22 @@ fn import(dir: &Path, project: &str, bytes: &[u8]) -> Result<Value, String> {
         let mut total = 0;
         for digest in keys {
             let rel = format!("takes/{digest}.wav");
-            let wave = read(&rel, 32_000_000)?;
+            let wave = read(&rel, MAX_TAKE_BYTES as u64)?;
             total += wave.len();
             if total > 64_000_000
-                || wave.len() < 44
-                || &wave[..4] != b"RIFF"
-                || &wave[8..12] != b"WAVE"
+                || !valid_take_header(&wave, wave.len())
                 || format!("{:x}", Sha256::digest(&wave)) != digest
             {
                 return Err("A recording did not match the project.".into());
             }
             file(&dir.join(rel), &wave)?;
+        }
+        let mut total = 0;
+        for (key, name) in photos {
+            let image = read(&name, backgrounds::LIMIT)?;
+            total += image.len();
+            backgrounds::check_total(total)?;
+            backgrounds::import_image(dir, &key, &name, &image)?;
         }
         checkpoint(dir, &data)?;
         Ok(data)
@@ -286,6 +373,20 @@ fn import(dir: &Path, project: &str, bytes: &[u8]) -> Result<Value, String> {
         let _ = fs::remove_dir_all(dir);
     }
     result
+}
+pub fn editable(app: &AppHandle, project: &str, revision: u64) -> Result<Vec<u8>, String> {
+    let dir = folder(app, project)?;
+    editable_version(&dir, project, revision)
+}
+fn editable_version(dir: &Path, project: &str, revision: u64) -> Result<Vec<u8>, String> {
+    let p = versions(dir)
+        .iter()
+        .find_map(|x| unpack(x))
+        .ok_or("Save the project first.")?;
+    if p["id"] != project || p["revision"].as_u64() != Some(revision) {
+        return Err("The project changed while exporting. Save it and export again.".into());
+    }
+    portable_bytes(dir, &p)
 }
 #[tauri::command]
 pub fn portable_copy(

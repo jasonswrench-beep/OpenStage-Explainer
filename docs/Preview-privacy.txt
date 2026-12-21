@@ -1,0 +1,39 @@
+OpenStage Explainer     •     Local data in the Windows preview
+
+Use synthetic lessons during testing. Keep private student, client and
+workplace material out of this preview.
+
+What stays on the computer
+
+Windows saves drafts and recovery versions in the current user's library
+at %LOCALAPPDATA%\OpenStage\Preview 95\Library. Projects can include
+scripts, voice recordings, pictures, names typed for speakers, timing and
+lesson notes. WebView2 also stores local preferences in its own profile.
+The library is separate from the setup directory. Removing the app is
+designed to leave this library and your exported work in place.
+Versions 0.95.0, 0.95.1 and 0.95.2 share the Preview 95 library. Use
+a disposable test profile and separate backups for rollback tests.
+
+The local Windows speech engine reads the script for narration. If you
+choose an available OpenStage Avatar voice, that separate local runtime
+receives the text. Importing audio or pictures adds the selected media
+to your project. You can use the editor offline. This package does not
+install voices, download WebView2, sign you in or publish your lessons.
+
+The optional Check a video.html tool reads files you select in your
+browser. Save report writes a local file with measurements. It omits
+filenames, transcript text and recordings.
+
+What travels with a file
+
+Save Project makes an editable .osexplain copy with lesson material and
+embedded media. A lesson ZIP can include that source file if you select
+it. Check your captions, transcript, storyboard, pictures and audio
+before sharing. Windows normally saves exports in your Videos folder
+under OpenStage Explainer. Check the displayed location. If Windows
+redirects that folder to a sync service, the service may copy the files.
+
+Keep a backup of anything you want to retain. Use a separate test profile
+and follow your organization's retention and disposal rules for that
+profile, its library, exported files and any backups. This internal
+preview still needs a formal privacy and distribution review.

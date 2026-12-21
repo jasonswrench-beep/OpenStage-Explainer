@@ -1,0 +1,72 @@
+OpenStage Explainer    •    Preview 95
+Test a laptop with the same lesson
+
+Use this sheet for a supervised technical test. Keep it and the examples
+away from first-use participants. Record trials on the actual machine.
+Leave a row blank until it is tested. Record a failure even if a retry
+succeeds. Save the movie, text files, report and test project separately.
+
+Machine and setup
+
+Use a four-core Windows 11 x64 laptop with 8 GB RAM, integrated graphics,
+SSD and 1366 × 768 display for the Windows reference test. Test an 8 GB
+Apple silicon Mac separately when a Mac build is available. A browser run
+on a Mac is a separate browser result. Keep a browser and word processor
+open. Disconnect from the network after setting up the machine.
+
+Machine label ____________________  OS build __________________________
+CPU ______________________________  Graphics __________________________
+RAM ____________  Screen ____________________  Free disk ______________
+Build and edition ________________  Power mode ________________________
+Method used for memory and encoder observations _______________________
+
+Run each case three times with Automatic, then three times with CPU
+preferred in Video encoding. Record the encoder if it can be observed.
+A preference alone does not establish which encoder ran. Mark it unknown
+when necessary. Record a fallback message. Keep the slowest time and
+largest simultaneous combined memory reading across the app and helpers.
+Measure export separately from playback and checking the result.
+
+1   Paste the 120-word Lesson.txt and make the first draft. In Windows,
+    choose a local English voice. In the browser, a new text-only lesson
+    has silent timing. Record time to paste, time to the first playable
+    scene and time to the full draft. Record the number of timed edits,
+    the count taking at most 200 ms and the lowest live preview rate.
+    Check for dropped cues or gaps while listening to a narrated example.
+
+2   Open 03-minutes.osexplain and 10-minutes.osexplain in turn. Find the
+    files under Examples on Windows or practice in the browser. They
+    repeat recorded material. Export the full lesson at 1920 × 1080, 30 fps
+    with captions. Save MP4, SRT, WebVTT and transcript TXT together.
+
+3   Open Check a video.html in desktop Chrome or Edge. Select the four
+    files from one export. Select its matching test under Compare with.
+    Press Check files and Save report. Check the first and last sentences
+    by ear. Choose several captions to check the picture and spoken words.
+    The report verifies decoding, frame positions, track lengths, selected
+    caption times and text. It cannot judge pronunciation, lip movement
+    or whether the right person or picture appears.
+
+Reference counts
+  3 minutes     58 scenes     5,400 frames     62 captions      464 words
+ 10 minutes     60 scenes    18,000 frames    132 captions    1,440 words
+
+Proposed targets
+  Ready to paste within 8 seconds. At least 95% of edits within 200 ms.
+  First scene within 15 seconds. Full draft within 90 seconds.
+  Preview at 15 fps or faster with no gaps or missed cues.
+  Three-minute export within 9 minutes. Peak combined memory up to 2 GB.
+  Ten-minute export complete. No missing frames. End difference less than
+  33.33 ms, one frame. Record elapsed time and peak memory for both.
+
+Copy the record below for each run and project
+  Attempt ______  Project _________________  Requested mode ____________
+  Observed encoder _______________________  Fallback ___________________
+  Ready to paste ______ s   First scene ______ s   Full draft ________ s
+  Edits within 200 ms ______ / ______    Lowest live preview _______ fps
+  Export time _________ s   Highest combined working set __________ bytes
+  Frames __________  Captions ______  End difference _____________ ms
+  Speech, picture and printed caption review ___________________________
+  Report file _____________________  Result ____________________________
+  First problem, scene number and time __________________________________
+

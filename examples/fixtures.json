@@ -1,0 +1,21 @@
+{
+  "source": "3a260a16e94bbd671713d880b635b2fece7c6499d9fd8aa26516eba91820bfcd",
+  "cases": [
+    {
+      "file": "03-minutes.osexplain",
+      "sha256": "44d9e51efbe68ca0af8de399bf02a132cb4453a402ea02c66cc444b49a15d063",
+      "frames": 5400,
+      "scenes": 58,
+      "words": 464,
+      "recordings": 15
+    },
+    {
+      "file": "10-minutes.osexplain",
+      "sha256": "efb79b9ffaad1232a700ba579bd09fdc0fa70850352d1737cee911e626c9db50",
+      "frames": 18000,
+      "scenes": 60,
+      "words": 1440,
+      "recordings": 10
+    }
+  ]
+}

@@ -1,7 +1,7 @@
 {
-  "productName": "OpenStage Explainer",
-  "version": "0.10.6",
-  "identifier": "com.openstageauthor.explainer",
+  "productName": "OpenStage Explainer Preview",
+  "version": "0.95.2",
+  "identifier": "com.openstageauthor.explainer.preview95",
   "build": {
     "frontendDist": "../dist",
     "beforeBuildCommand": "npm run build"
@@ -10,20 +10,43 @@
     "withGlobalTauri": true,
     "windows": [
       {
-        "title": "OpenStage Explainer • Build 10F",
-        "width": 1140,
-        "height": 755,
-        "minWidth": 850,
-        "minHeight": 600,
+        "title": "OpenStage Explainer • Preview 95.2 • Windows",
+        "url": "stage.html",
+        "width": 1360,
+        "height": 900,
+        "minWidth": 640,
+        "minHeight": 360,
         "center": true
       }
     ],
     "security": {
-      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self' ipc: http://ipc.localhost; object-src 'none'; base-uri 'none'; frame-src 'none'"
+      "capabilities": [
+        {
+          "identifier": "editor-close",
+          "windows": ["main"],
+          "permissions": ["core:event:allow-listen", "core:event:allow-unlisten", "core:window:allow-destroy"]
+        }
+      ],
+      "csp": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: data:; connect-src 'self' ipc: http://ipc.localhost blob: data:; object-src 'none'; base-uri 'none'; frame-src 'none'"
     }
   },
   "bundle": {
     "active": true,
+    "useLocalToolsDir": true,
+    "resources": {
+      "../dist/lesson.txt": "Examples/Lesson.txt",
+      "../examples/Olive/First-draft.osexplain": "Examples/Olive/First-draft.osexplain",
+      "../examples/Olive/Revised-lesson.osexplain": "Examples/Olive/Revised-lesson.osexplain",
+      "../examples/03-minutes.osexplain": "Examples/03-minutes.osexplain",
+      "../examples/10-minutes.osexplain": "Examples/10-minutes.osexplain",
+      "../tools/video-check/output/Check a video.html": "Check a video.html",
+      "../docs/Laptop test.txt": "Laptop test.txt",
+      "../docs/Quick-start.txt": "Quick start.txt",
+      "../docs/Preview-privacy.txt": "Local data.txt",
+      "../LICENSE": "Licenses/OpenStage.txt",
+      "../dist/mediabunny-license.txt": "Licenses/Mediabunny.txt",
+      "../docs/Speech-alignment.txt": "Licenses/Speech alignment.txt"
+    },
     "targets": [
       "nsis",
       "app"
@@ -36,6 +59,7 @@
     ],
     "windows": {
       "nsis": {
+        "installerHooks": "nsis/check-runtime.nsh",
         "installerIcon": "../docs/Explainer_Brand/OpenStage_Explainer_Icon.ico",
         "uninstallerIcon": "../docs/Explainer_Brand/OpenStage_Explainer_Icon.ico",
         "installMode": "currentUser"

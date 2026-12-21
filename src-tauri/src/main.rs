@@ -4,8 +4,25 @@
 mod avatar_voice;
 mod files;
 mod projects;
+#[cfg(feature = "qa")]
+mod qa;
 mod voice;
+mod word;
 use std::{fs, io::Write, path::Path};
+use tauri::Manager;
+
+fn exceeds_desktop(window: (u32, u32), work: (u32, u32)) -> bool {
+    work.0 > 0 && work.1 > 0 && (window.0 > work.0 || window.1 > work.1)
+}
+
+#[test]
+fn size_uses_available_physical_pixels() {
+    assert!(exceeds_desktop((1376, 939), (1366, 728)));
+    assert!(exceeds_desktop((1720, 1174), (1920, 1020)));
+    assert!(!exceeds_desktop((1376, 939), (1920, 1040)));
+    assert!(!exceeds_desktop((1280, 680), (1280, 680)));
+    assert!(!exceeds_desktop((1376, 939), (0, 0)));
+}
 
 // The sample is copied once for inspection. Never overwrite a user's edits.
 fn seed(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
@@ -21,11 +38,15 @@ fn seed(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
 }
 
 fn main() {
-    tauri::Builder::default()
+    let context = tauri::generate_context!();
+    #[cfg(feature = "qa")]
+    let context = qa::isolated(context);
+    let app = tauri::Builder::default()
         .manage(files::Latest::default())
         .invoke_handler(tauri::generate_handler![
             files::save_video,
             files::show_export,
+            files::show_companion,
             files::narrate,
             files::voices,
             projects::save_project,
@@ -33,10 +54,37 @@ fn main() {
             projects::recent,
             projects::get_take,
             projects::put_take,
+            projects::backgrounds::get_background,
+            projects::backgrounds::put_background,
             projects::portable_copy,
-            projects::import_copy
+            projects::import_copy,
+            projects::recovery::project_versions,
+            projects::recovery::recover_checkpoint,
+            word::word_body,
+            #[cfg(feature = "qa")]
+            qa::qa_log,
+            #[cfg(feature = "qa")]
+            qa::qa_sample,
+            #[cfg(feature = "qa")]
+            qa::qa_capture,
+            #[cfg(feature = "qa")]
+            qa::qa_close
         ])
         .setup(|app| {
+            // Compare the decorated window and work area in physical pixels
+            // so desktop scaling and the taskbar are included. Never show QA.
+            if let Some(window) = app.get_webview_window("main") {
+                if let (Ok(size), Ok(Some(screen))) = (window.outer_size(), window.current_monitor()) {
+                    let work = screen.work_area().size;
+                    if exceeds_desktop((size.width, size.height), (work.width, work.height)) {
+                        if cfg!(feature = "qa") {
+                            let _ = window.set_size(work);
+                        } else {
+                            let _ = window.maximize();
+                        }
+                    }
+                }
+            }
             let dir = files::root(app.handle())
                 .map_err(std::io::Error::other)?
                 .join("projects")
@@ -51,7 +99,9 @@ fn main() {
                 include_bytes!("../../fixtures/listen.osexplain"),
             )?;
             Ok(())
-        })
-        .run(tauri::generate_context!())
+        });
+    #[cfg(feature = "qa")]
+    let app = app.on_page_load(qa::start);
+    app.run(context)
         .expect("Could not start OpenStage Explainer");
 }
