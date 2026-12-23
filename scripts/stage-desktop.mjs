@@ -62,7 +62,7 @@ adapt("stage.html",[
     '<summary>Quick start</summary><div class="row"><button type="button" id="examplesFolder">Open examples folder</button><button type="button" id="openChecker">Check a video</button></div>'],
   ['<button id="folder">Open Folder</button>',
     '<button id="folder">Open Folder</button><button type="button" id="checkExport" hidden>Check Video</button>'],
-  ['<div id="browserFiles" aria-label="Download files"></div>',""]
+  ['<div id="browserFiles" role="group" aria-label="Download files"></div>',""]
 ]);
 adapt("backgroundAssets.js",[["function inspect(bytes)","export function inspect(bytes)"]]);
 adapt("backgroundPanel.js",[
