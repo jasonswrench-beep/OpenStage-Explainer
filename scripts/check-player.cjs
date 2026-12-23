@@ -14,18 +14,31 @@ const url=name=>pathToFileURL(local(name)).href;
   const page=await context.newPage();
   await page.goto(url("qa/playback/lesson.html"));
   await page.waitForFunction(()=>document.querySelector("video")?.readyState>0);
-  const playback=await page.evaluate(async()=>{
+  await page.evaluate(async()=>{
    const v=document.getElementById("lessonVideo");v.muted=true;
-   await v.play();await new Promise(done=>setTimeout(done,650));v.pause();
+   await v.play();
+  });
+  // Decode time varies when another build is using the CPU. Check media time.
+  await page.waitForFunction(()=>document.getElementById("lessonVideo").currentTime>=.3,null,{timeout:10000});
+  const progress=await page.evaluate(()=>{
+   const v=document.getElementById("lessonVideo");v.pause();
    const played=v.currentTime;
    const jumps=Array.from(document.querySelectorAll("button[data-time]"));
    const last=jumps.filter(b=>Number(b.dataset.time)>0).at(-1);
    if(!last)throw Error("Missing chapter");
-   last.click();await new Promise(done=>setTimeout(done,250));
-   return {played,duration:v.duration,width:v.videoWidth,height:v.videoHeight,cues:v.textTracks[0]?.cues?.length,
-      jumps:jumps.length,requested:Number(last.dataset.time)/1000,reached:v.currentTime};
+   last.click();
+   return {played,jumps:jumps.length,requested:Number(last.dataset.time)/1000};
   });
-  assert.ok(playback.played>.15&&playback.width===1920&&playback.height===1080&&playback.cues>1&&Math.abs(playback.reached-playback.requested)<.04);
+  await page.waitForFunction(()=>{
+   const v=document.getElementById("lessonVideo");
+   return !v.seeking&&v.readyState>=2&&v.textTracks[0]?.cues?.length>1;
+  },null,{timeout:10000});
+  const playback=await page.evaluate(progress=>{
+   const v=document.getElementById("lessonVideo");
+   return {...progress,duration:v.duration,width:v.videoWidth,height:v.videoHeight,
+      cues:v.textTracks[0].cues.length,reached:v.currentTime};
+  },progress);
+  assert.ok(playback.played>.15&&playback.width===1920&&playback.height===1080&&playback.cues>1&&Math.abs(playback.reached-playback.requested)<.04,JSON.stringify(playback));
   assert.deepEqual(errors,[]);assert.deepEqual(requests,[]);
   const result={playback,externalRequests:requests.length,errors};
   fs.writeFileSync(local("review/offline-playback.json"),JSON.stringify(result,null,2));
