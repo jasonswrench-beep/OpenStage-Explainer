@@ -221,6 +221,15 @@ Source: https://sourceforge.net/projects/cmusphinx/files/Acoustic%20and%20Langua
 </dialog>
 
 <main>
+<dialog id="recoveryDialog" aria-labelledby="recoveryHeading" aria-describedby="recoveryHelp">
+ <div class="row recoveryHeader">
+  <h2 id="recoveryHeading" tabindex="-1" autofocus>Project recovery</h2>
+  <button id="closeRecovery">Close</button>
+ </div>
+ <p id="recoveryHelp">Choose a version to open as a separate project. Your original stays unchanged.</p>
+ <p id="recoveryNotice" role="status"></p>
+ <ol id="recoveryVersions" aria-label="Saved versions, newest first"></ol>
+</dialog>
   <dialog id="browseInitialCast" aria-labelledby="initialCastTitle">
  <div class="initialTop"><h2 id="initialCastTitle">Choose a presenter</h2>
   <button id="initialCastClose" type="button">Cancel</button></div>
@@ -233,7 +242,19 @@ Source: https://sourceforge.net/projects/cmusphinx/files/Acoustic%20and%20Langua
 <div id="home"><div class="lessonIntro">
 <div class="eyebrow">NEW LESSON</div>
     <h1>What would you like to explain?</h1>
-    <p>Import a recording for sound. Scripts alone use silent timing in the browser.</p>
+    <ol id="lessonSteps" aria-label="How to make a lesson">
+      <li>Add a script</li>
+      <li>Preview and edit scenes</li>
+      <li>Save or export</li>
+    </ol>
+    <details class="firstLesson">
+      <summary>Quick start</summary>
+      <ol>
+        <li>Choose <strong>Try a sample</strong> or paste your own words. Import a recording for sound. Scripts alone use silent timing in the browser.</li>
+        <li>Select <strong>Preview lesson</strong>. Press Play to listen, then choose a scene to change its words or picture.</li>
+        <li>Check captions under <strong>Finish your lesson</strong>. Choose <strong>Save Project</strong> for an editable copy or <strong>Export Video</strong> for an MP4.</li>
+      </ol>
+    </details>
     
 </div>
 <div class="lessonGrid"><div class="createColumn"><section class="write" aria-label="Create a lesson">
@@ -386,15 +407,6 @@ Narrator: Listen for the change in timing.</pre>
       
 <a id="sampleLink" href="#sample">Open narrated example</a>
 </details>
-<details class="firstLesson">
-      <summary>Quick start</summary>
-      <ol>
-        <li>Paste your script or choose <strong>Import Script</strong>. Add audio if you have a recording.</li>
-        <li>Choose a scene collection or lesson template, then select <strong>Preview lesson</strong>.</li>
-        <li>Open <strong>Finish your lesson</strong> in the editor and check the captions.</li>
-        <li>Use <strong>Save Project</strong> for a copy you can edit later. Use <strong>Export Video</strong> to share the lesson.</li>
-      </ol>
-    </details>
     
 </div></div>
 <div class="reviewColumn"><div class="libraryHome">
@@ -485,6 +497,58 @@ Narrator: Listen for the change in timing.</pre>
  <button id="reviewLesson">Review lesson</button><button id="replayScene">Replay scene</button><button id="openSceneTiming">Scene timing</button>
  <output id="actionNote" role="status"></output>
 </nav>
+<dialog id="propDialog" aria-labelledby="propTitle">
+ <div class="propHead">
+  <div><h2 id="propTitle">Prop library</h2><p id="propScene"></p></div>
+  <button type="button" id="propClose" aria-label="Close prop library">×</button>
+ </div>
+ <div class="propLayout">
+  <div class="propBrowse">
+   <div class="propFilters">
+    <input type="search" id="propSearch" aria-label="Search props" aria-controls="propGrid" placeholder="Search props" maxlength="80" autocomplete="off" autofocus>
+    <select id="propCategory" aria-label="Prop category" aria-controls="propGrid"></select>
+   </div>
+   <div class="propSort">
+    <div role="group" aria-label="Filter props" id="propScope">
+     <button type="button" data-scope="all" aria-pressed="true">All</button>
+     <button type="button" data-scope="favorites" aria-pressed="false">Favorites</button>
+     <button type="button" data-scope="recent" aria-pressed="false">Recent</button>
+    </div>
+    <span id="propCount" role="status"></span>
+   </div>
+   <div id="propGrid" role="group" aria-label="Available props" aria-describedby="propKeys"></div>
+   <div id="propEmpty" hidden><strong id="propEmptyTitle"></strong><button type="button" id="propReset">Show all props</button></div>
+   <div class="propFoot"><button type="button" id="propMyMedia">My media</button><span id="propKeys">Use the arrow keys to browse.</span></div>
+  </div>
+  <div class="propDetail">
+   <div class="propDetailBar">
+    <div role="group" aria-label="Preview mode">
+     <button type="button" id="propInScene" aria-pressed="true">In scene</button>
+     <button type="button" id="propOnOwn" aria-pressed="false">Artwork</button>
+    </div>
+    <button type="button" id="propStar" aria-pressed="false" aria-label="Favorite this prop"></button>
+   </div>
+   <div class="propScreen">
+    <canvas id="propShot" role="img" aria-label="Preview in this scene" hidden></canvas>
+    <div id="propAlone" hidden></div>
+    <span id="propPlaceholder">Choose a prop to preview it.</span>
+   </div>
+   <div class="propSummary">
+    <div class="propMeta" id="propGroup"></div>
+    <h3 id="propName"></h3>
+    <p id="propHint"></p>
+    <div id="propAdjust" hidden>
+     <label for="propScale">Size <output id="propScaleValue" for="propScale"></output></label>
+     <input id="propScale" type="range" min="10" max="250" step="1" value="100">
+    </div>
+   </div>
+   <div class="propDecision">
+    <p id="propStatus" role="status"></p>
+    <button type="button" class="primary" id="propApply" aria-keyshortcuts="Control+Enter Meta+Enter" disabled>Add to scene</button>
+   </div>
+  </div>
+ </div>
+</dialog>
 <dialog id="backgroundDialog" aria-labelledby="bgTitle">
   <div class="bgHeader">
     <div><h2 id="bgTitle">Backgrounds</h2><div id="bgScene"></div></div>
@@ -686,13 +750,6 @@ Narrator: Listen for the change in timing.</pre>
  <div class="row">
   <button id="cancelCharacter">Cancel</button><button id="applyCharacter" class="primary">Apply to scene</button>
  </div>
-</dialog>
-<dialog id="recoveryDialog" aria-labelledby="recoveryHeading">
- <h2 id="recoveryHeading">Project recovery</h2>
- <p>Open a saved version as a separate project.</p>
- <ol id="recoveryVersions"></ol>
- <p id="recoveryNotice" role="status"></p>
- <button id="closeRecovery">Done</button>
 </dialog>
 <dialog id="chaptersDialog" aria-labelledby="chaptersHeading">
  <h2 id="chaptersHeading">Jump to chapter</h2>
@@ -951,6 +1008,7 @@ Narrator: Listen for the change in timing.</pre>
        <p id="sceneKeys">Use arrow keys to select a scene.</p><div id="steps" role="group" aria-label="Scenes" aria-describedby="sceneKeys"></div>
        <div id="tools">
         <button id="change">Edit scene</button><button id="listen">Listen</button><button id="quickBackground" type="button" aria-haspopup="dialog" aria-controls="backgroundDialog">Backgrounds</button>
+        <button id="quickProps" type="button" aria-haspopup="dialog" aria-controls="propDialog">Props</button>
         
        </div>
        </div>

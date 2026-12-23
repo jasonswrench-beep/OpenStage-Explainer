@@ -1,6 +1,6 @@
 # OpenStage Explainer for Windows
 
-**Private preview 0.95.2 · Windows x64**
+**Private preview 0.95.5 · Windows x64**
 
 Turn a script or voice recording into an editable, narrated lesson. Choose a presenter and setting, adjust individual scenes, and export a captioned MP4 or an offline lesson ZIP.
 
@@ -8,10 +8,20 @@ Turn a script or voice recording into an editable, narrated lesson. Choose a pre
 
 1. Use a Windows x64 computer with Microsoft Edge WebView2. Choose an installed English voice for a new script or use a narrated example. The installer and portable ZIP are unsigned evaluation builds.
 2. Run the per-user installer or extract the entire portable ZIP and open **OpenStage Explainer.exe**. Both packages include the examples and local video checker.
-3. On the new lesson screen expand **Quick start** and choose **Open examples folder**. Use `Lesson.txt` to start from a script, or open `Olive/First-draft.osexplain` in the editor. Compare scene 10 with `Olive/Revised-lesson.osexplain`.
+3. Choose **Try a sample** and **Preview lesson**. For the longer examples, expand **Quick start** at the top and choose **Open examples folder**. Use `Lesson.txt` to start from a script, or open `Olive/First-draft.osexplain` in the editor. Compare scene 10 with `Olive/Revised-lesson.osexplain`.
 4. Choose **Save Project** to keep an editable copy. Choose **Export Video**, then **Check Video** to inspect the MP4, SRT, VTT and transcript together in Chrome or Edge. Listen to the result to check pronunciation and meaning.
 
 [Quick start](docs/Quick-start.txt) · [Local data](docs/Preview-privacy.txt) · [Laptop test](docs/Laptop%20test.txt) · [Windows build and verification](docs/Windows.md)
+
+## Put a prop in the scene
+
+1. Select a scene and choose **Props** beside **Backgrounds**. Browse 61 illustrations and 24 classic tools, or search by name, setting or number.
+2. Add **Service counter** (01), then **More props** and **Book stack** (18). The books start on the counter. Show **Artwork** to inspect an item alone or **In scene** to check the placement. Adjust **Size** and choose **Add to scene**.
+3. In **Stage**, move the counter and books independently. Try bringing the books in from the left. To use your own transparent PNG, open **My media** and choose **Use as prop**. [Prop controls and compatibility](docs/Windows.md#working-with-props)
+
+## Narration
+
+Windows speech synthesis reads your script using an installed English voice. If the compatible OpenStage Avatar runtime is present, the voice selector also offers the local Kokoro-82M voices Heart and Michael. You can import a recording. Saved lessons retain the audio for playback on another computer.
 
 ## Build from this checkout
 
@@ -25,13 +35,15 @@ npm run desktop
 
 The executable is `src-tauri/target/release/openstage-explainer.exe`. For just the NSIS installer, run `npm run installer`. For the paired Windows tests, installer verification and portable ZIP use the [Windows procedure](docs/Windows.md). Packages, generated exports, local draft libraries and recordings made during testing stay outside source control.
 
-The desktop build stages `scene/stage.html` with the native bridge and close handler from `native/`. It verifies all 52 included location photographs, the bundled actor data and four example projects. It builds the offline checker from `tools/video-check/` with the same pinned Mediabunny version. The older sample in `src/` is retained for regression tests. Start the Windows executable to use the full editor.
+The desktop build stages `scene/stage.html` with the native bridge and close handler from `native/`. It verifies 52 included locations, 61 illustrations and their thumbnails, the bundled actor data and four example projects. It builds the offline checker from `tools/video-check/` with the same pinned Mediabunny version. The older sample in `src/` is retained for regression tests. Start the Windows executable to use the full editor.
 
 ## Where your work goes
 
-Preview 0.95.2 shares the Preview 95 library at `%LOCALAPPDATA%\OpenStage\Preview 95\Library` with 0.95.0 and 0.95.1. Exported files normally go under `Videos\OpenStage Explainer`. Keep separate copies of editable projects and their exports. Check earlier projects for edits applied to the wrong scene in Preview 94 or 0.95.0.
+Previews 0.95.0 through 0.95.5 share the library at `%LOCALAPPDATA%\OpenStage\Preview 95\Library`. Exported files normally go under `Videos\OpenStage Explainer`. Keep separate copies of editable projects and their exports. Check earlier projects for edits applied to the wrong scene in Preview 94 or 0.95.0.
 
-This is an internal preview. Use synthetic material. A clean-machine install, upgrade, rollback and uninstall still need testing. The Mac target is unverified for this version.
+Choose **Recovery** beside a recent project to see which version changed a scene. **Open as a copy** creates an independent project with its media. If a file is damaged, use an earlier complete version or recover just the saved script. That draft can predate scene edits. See [recovering a lesson and changing versions](docs/Windows.md#recovery-and-rollback) before a rollback.
+
+This unsigned build is for internal testing with synthetic material. The Mac target is unverified for this version.
 
 ## Project references
 

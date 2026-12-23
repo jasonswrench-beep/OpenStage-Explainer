@@ -5,6 +5,10 @@ import {createHash} from "node:crypto";
 // Fail the build if a change in the imported browser build evades an adaptation.
 const read=name=>readFileSync("scene/"+name,"utf8").replaceAll("\r\n","\n");
 const metadata=JSON.parse(read("source.json"));
+const desktop=JSON.parse(readFileSync("src-tauri/tauri.conf.json","utf8"));
+const preview=desktop.version.replace(/^0\./,"");
+assert.equal(desktop.version,JSON.parse(readFileSync("package.json","utf8")).version);
+assert.ok(desktop.app.windows[0].title.includes("Preview "+preview+" • Windows"));
 const hash=text=>createHash("sha256").update(text).digest("hex");
 assert.equal(hash(read("actors.js")), metadata.actors, "Actor data differs from the reviewed preview");
 function adapt(name, pairs) {
@@ -17,6 +21,18 @@ function adapt(name, pairs) {
   writeFileSync("dist/"+(name.endsWith(".html")?"":"scene/")+name,text);
 }
 mkdirSync("dist/scene",{recursive:true});
+const {propFiles}=await import("../scene/propFiles.js");
+const propDir="dist/scene/illustrations";
+mkdirSync(propDir,{recursive:true});
+assert.equal(Object.keys(propFiles).length,61);
+for(const [no,entry] of Object.entries(propFiles)){
+  assert.match(no,/^\d\d$/);
+  for(const [extension,key] of [["png","thumb"],["webp","id"]]){
+    const file=no+"."+extension, bytes=readFileSync("scene/illustrations/"+file);
+    assert.equal(hash(bytes),entry[key],"Artwork mismatch for "+file);
+    writeFileSync(propDir+"/"+file,bytes);
+  }
+}
 copyFileSync("dist/mediabunny.js","dist/scene/mediabunny.js");
 assert.equal(hash(readFileSync("scene/campus.jpg")),metadata.campus);
 copyFileSync("scene/campus.jpg","dist/scene/campus.jpg");
@@ -34,7 +50,7 @@ for (const name of readdirSync("scene")) {
 assert.equal(read("timing.js").trim(),readFileSync("native/timing.js","utf8").replaceAll("\r\n","\n").trim(),"Use matching timing logic in both builds");
 for (const name of ["bridge.js","launch.js","close.js"]) copyFileSync("native/"+name,"dist/scene/"+name);
 adapt("stage.html",[
-  ["PREVIEW 95","WINDOWS 95.2"],
+  ["PREVIEW 95","WINDOWS "+preview],
   ["Save Project before closing · Includes 52 locations","52 locations · Autosaves on this computer"],
   ["Import a recording for sound. Scripts alone use silent timing in the browser.","Choose an installed voice to narrate, or import your own audio."],
   ["TXT, TSV, SRT or VTT","DOCX, TXT, TSV, SRT or VTT"],
@@ -61,7 +77,8 @@ adapt("studio.js",[
   ["Kept in this tab. Use Save Project before closing.","Saved on this computer. Choose Save Project for a portable copy."],
   ["This tab cannot save the encoding preference.","Could not remember the encoding preference."],
   ["New scripts use silent timing. Import audio or record your own voice.","Windows reads scripts aloud. Choose Hear a sample to listen."],
-  ["Your script is ready. Import narration for sound, or preview with silent timing.","Your script is ready. Check the voice and speed, then preview your lesson."],
+  ["Your script is ready. Import narration for sound, or preview with silent timing.","Preview to hear the selected voice and edit your scenes."],
+  ["Paste or import a script, import narration, or choose a lesson template.","Paste your script or choose Try a sample to begin."],
   ['resultLine((bundle?"Lesson ZIP exported to ":"Video exported to ")+dir);',
     'el("saved").hidden=false;el("open").hidden=bundle;el("checkExport").hidden=bundle;resultLine((bundle?"Lesson ZIP exported to ":"Video exported to ")+dir);'],
   ['el("saved").hidden=false;el("open").hidden=true;',

@@ -1,6 +1,6 @@
 {
   "productName": "OpenStage Explainer Preview",
-  "version": "0.95.2",
+  "version": "0.95.5",
   "identifier": "com.openstageauthor.explainer.preview95",
   "build": {
     "frontendDist": "../dist",
@@ -10,7 +10,7 @@
     "withGlobalTauri": true,
     "windows": [
       {
-        "title": "OpenStage Explainer • Preview 95.2 • Windows",
+        "title": "OpenStage Explainer • Preview 95.5 • Windows",
         "url": "stage.html",
         "width": 1360,
         "height": 900,
@@ -58,6 +58,7 @@
       "../docs/Explainer_Brand/OpenStage_Explainer_Icon.ico"
     ],
     "windows": {
+      "allowDowngrades": false,
       "nsis": {
         "installerHooks": "nsis/check-runtime.nsh",
         "installerIcon": "../docs/Explainer_Brand/OpenStage_Explainer_Icon.ico",

@@ -29,6 +29,10 @@ export {validBrand,brandIssues} from './brand.js';
 import {directStage,reposition} from './arrange.js';
 import {props,drawProp,addProp,teachingPanel} from './props.js';
 import {placement,propTools,tripTools} from './propTools.js';
+import {illustrations,matchesProp} from './propCatalog.js';
+import {propPicker,keyOf,roomOf,illustrationTile} from './propPicker.js';
+import {disposeLibraryItem} from './propLibrary.js';
+import {setRange} from './propMotion.js';
 import {validSpeech} from './speech.js';
 export {splitSpeech} from './speech.js';
 import {starters,arrange,sceneThumb} from './starters.js';
@@ -172,7 +176,6 @@ export function mount(api){
  }
  id('assetBrowseScenes').onclick=()=>id('openSceneLibrary').click();
  id('assetBrowsePeople').onclick=()=>browseCategory('Characters');
- id('assetBrowseProps').onclick=()=>browseCategory('Props');
  id('assetBrowseActions').onclick=()=>browseCategory('Preset actions');
  function sceneAssets(){
   const panel=id('sceneAssets'),zone=id('sceneAssetLinks');zone.replaceChildren();
@@ -191,8 +194,41 @@ export function mount(api){
   panel.hidden=!zone.childElementCount
  }
  styleShortcut.onclick=()=>{group.value='Character Styles';filter.value='all';q.value='';assets();group.focus()};
- function browseProps(){browseCategory('Props')}
- id('browseProps').onclick=browseProps;
+ const showLibrary=propPicker({...api,syncProps:()=>{if(!id('paneAssets').hidden)assets()}},catalog,
+  name=>preview('Props',name,undefined,characterStyle(api.project().characterStyle).id),
+  (scene,i,name)=>choose(scene,i,'Props',name,role),
+  ({next,prop})=>{
+   api.edit(c=>{
+    Object.assign(c,next.cards[index]);
+    if(next.media)api.project().media=next.media;
+    if(next.backgrounds)api.project().backgrounds=next.backgrounds;
+    acting=prop.id;
+   });
+   id('edit').classList.remove('bigStage');
+   id('showStage').click();id('side').scrollTop=0;
+   id('paneStage').querySelector('select[aria-label="Layer"],select[aria-label="Display"]')?.focus({preventScroll:true});
+  });
+ function browseProps(){showLibrary()}
+ for(const name of ['browseProps','assetBrowseProps','quickProps']){
+  const link=id(name);
+  link.setAttribute('aria-haspopup','dialog');link.setAttribute('aria-controls','propDialog');
+  link.onclick=browseProps;
+ }
+ const importProp=button('Add from My media',()=>id('openMedia').click());
+ importProp.id='importProp';importProp.hidden=true;id('choices').before(importProp);
+ function addMediaProp(media){
+  if(!card||!api.project().media?.includes(media))throw Error('Choose a scene and a picture in this project.');
+  if(card.blocking?.props?.length>=6)throw Error('Remove one of the six props before adding another.');
+  api.edit(c=>{
+   if(!eligible(design(c,index)))c.layout='Definition';
+   const s=c.blocking??={...defaults(),showDesk:false,showArt:false};
+   const prop=addProp(s,'Image',media);
+   if(c.intervals)delete c.intervals[prop.id];
+   acting=prop.id
+  });
+  id('edit').classList.remove('bigStage');
+  id('showStage').click();id('side').scrollTop=0
+ }
  const currentProp=()=>card?.blocking?.props?.find(p=>p.id===acting);
  directStage(api,()=>({c:card,i:index,active:!id('paneStage').hidden&&!currentProp(),theatrical}),k=>{acting=k;stageTools()});
  placement(api,()=>({c:card,item:card&&!id('paneStage').hidden&&eligible(design(card,index))?currentProp():null,i:index}));
@@ -202,6 +238,7 @@ export function mount(api){
   const mode=filter.value||'all',category=group.value,tiles=[],style=characterStyle(api.project().characterStyle);
   const filterAsset=(kind,title)=>catalog.matches(title,mode)&&(!category||category===kind);
   const browseHome=!search&&!category&&mode==='all';
+   importProp.hidden=category!=='Props';
   id('assetResultCount').textContent='';
   styleShortcut.textContent='Character Style · '+style.name;
   q.placeholder=category?'Search '+category.toLowerCase():'Search all assets';
@@ -273,6 +310,16 @@ export function mount(api){
    buttonNode.setAttribute('aria-haspopup','dialog');
    addTile(key,buttonNode,'Preset actions · '+action.name);
   }
+  if(!category||category==='Props'){
+   for(const entry of illustrations){
+    const key=keyOf(entry);
+    if(!filterAsset('Props',key)||!matchesProp(entry,search,roomOf(entry)?.name))continue;
+    const b=button(entry.name,()=>showLibrary(entry));
+    b.className='illustratedProp';b.setAttribute('aria-haspopup','dialog');
+    b.setAttribute('aria-label','Preview '+entry.name+' prop');
+    addTile(key,b,'Props · '+entry.name,illustrationTile(entry));
+   }
+  }
   for(const [g,names] of collection){
    if(category&&category!==g)continue;
    for(const name of names){
@@ -341,15 +388,24 @@ export function mount(api){
    if((!duo&&acting==='guest')||(acting.startsWith('prop')&&!currentProp()))acting='host';
    const targets=duo?['host','guest','desk']:['host','desk'];
    for(const item of s.props||[])targets.push(item.id);
-   const names=targets.map(x=>x.startsWith('prop')?(s.props.find(p=>p.id===x).kind+' '+(Number(x.slice(-1))+1)):x==='desk'?'Desk':displayName(card,d,x)+(duo?(x==='host'?' · Presenter':' · Partner'):''));
+   const names=targets.map(x=>{
+    if(!x.startsWith('prop'))return x==='desk'?'Desk':displayName(card,d,x)+(duo?(x==='host'?' · Presenter':' · Partner'):'');
+    const p=s.props.find(item=>item.id===x);
+    return (p.mediaId?p.text||'Image':p.kind)+' '+(Number(x.slice(-1))+1)
+   });
    pane.append(select('Position',names,names[targets.indexOf(acting)],v=>{acting=targets[names.indexOf(v)];stageTools()}));
-   pane.append(actingTools({card,s,api,names,duo,speaker:d.speaker,node,button,select,move,change,open:cameraOpen,onOpen:v=>cameraOpen=v}));
    const item=currentProp();
+   if(!item)pane.append(actingTools({card,s,api,names,duo,speaker:d.speaker,node,button,select,move,change,open:cameraOpen,onOpen:v=>cameraOpen=v}));
    id('board').classList.toggle('placingProp',!!item);
    if(item){
     propTools(pane,item,api,node,button,select,key=>{
      visuals=true;selected=key;id('trackBody').hidden=false;id('toggleTracks').setAttribute('aria-expanded','true');lanes()
-    },browseProps,()=>api.edit(c=>{c.blocking.props=c.blocking.props.filter(x=>x!==item);if(c.intervals)delete c.intervals[item.id];acting='host'}))
+    },browseProps,()=>api.edit(c=>{
+     c.blocking.props=c.blocking.props.filter(x=>x!==item);
+     if(c.intervals)delete c.intervals[item.id];
+     if(item.mediaId)disposeLibraryItem(api.project(),item);
+     acting='host'
+    }))
    }else if(acting!=='desk'){
     const key=acting+'Look',look=card[key]||{},name=d[acting],colors=palette(name,look);
     const box=node('details');box.open=personalize;
@@ -384,7 +440,7 @@ export function mount(api){
    }
    if(!item&&acting!=='desk'&&s.shot==='Wide'&&card.blocking)pane.append(node('p','Drag a character on stage or choose a starting position.'));
    const grid=node('div');grid.className='markGrid';
-   (theatrical?theatre:marks).forEach((m,n)=>{
+   (theatrical&&!item?theatre:marks).forEach((m,n)=>{
     const b=button(m,()=>api.edit(c=>{
      const pos=c.blocking??=defaults();
      if(item){delete item.panel;item.x=[20,50,80][n%3];item.z=[10,55,95][Math.floor(n/3)];return}
@@ -392,7 +448,8 @@ export function mount(api){
     }));
     b.setAttribute('aria-pressed',String(item?item.x===[20,50,80][n%3]&&item.z===[10,55,95][Math.floor(n/3)]:s[acting]===n));grid.append(b)
    });
-   pane.append(grid,button(theatrical?'Use audience labels':'Use theatre labels',()=>{theatrical=!theatrical;stageTools()}));
+   pane.append(grid);
+   if(!item)pane.append(button(theatrical?'Use audience labels':'Use theatre labels',()=>{theatrical=!theatrical;stageTools()}));
    if(!item)pane.append(button('Add prop',browseProps));
    if(item&&item.panel&&item.panel!=='Stage')pane.append(node('p','Selecting a grid position returns the panel to the stage.'));
 
@@ -463,7 +520,7 @@ export function mount(api){
        grip.onpointermove=null;
        if(card!==from)return;
        if(start===a&&stop===b){label.click();return}
-       api.edit(c=>{(c.intervals??={})[k]=[start,stop===length?null:stop]},k==='sound')
+       api.edit(c=>setRange(c,k,[start,stop===length?null:stop]),k==='sound')
       }
      };
      track.append(grip)
@@ -490,7 +547,7 @@ export function mount(api){
    const window=edgeAt(card,key,edge,time,anchors);
    if(!window){notice.textContent=edge==='in'?'Move the playhead before the current end.':'Move the playhead after the current start.';return}
    const at=edge==='in'?window[0]:window[1]??end;
-   if(window[0]!==a||(window[1]??end)!==b)api.edit(c=>{(c.intervals??={})[key]=window},key==='sound');
+   if(window[0]!==a||(window[1]??end)!==b)api.edit(c=>setRange(c,key,window),key==='sound');
    notice.textContent=currentTitle+(edge==='in'?' appears at ':' goes away at ')+(at/1000).toFixed(2)+' s'+(Math.abs(at-time)>=1?' (snapped).':'.');
   }
   const snapLabel=node('label'),snap=node('input');
@@ -507,9 +564,9 @@ export function mount(api){
   numbers.append(button('Apply times',()=>{
    const x=Math.round(start.valueAsNumber*1000),y=Math.round(stop.valueAsNumber*1000);
    if(!(x>=0&&x<y&&y<=end&&x<=Math.max(0,end-34))){id('trackNotice').textContent='Choose a start before the end within this scene.';return}
-   api.edit(c=>{(c.intervals??={})[key]=[x,y===end?null:y]},key==='sound');
+   api.edit(c=>setRange(c,key,[x,y===end?null:y]),key==='sound');
   }));
-  zone.append(numbers,button('Reset',()=>api.edit(c=>{if(c.intervals)delete c.intervals[key]},key==='sound')),button('Done',()=>{selected='';markTrack();trim()}));
+  zone.append(numbers,button('Reset',()=>api.edit(c=>setRange(c,key),key==='sound')),button('Done',()=>{selected='';markTrack();trim()}));
  }
  id('openSceneTiming').onclick=()=>{
   if(!card)return;
@@ -517,7 +574,7 @@ export function mount(api){
   id('sceneRail').scrollIntoView({block:'nearest'});id('toggleTracks').focus()
  };
  id('toggleTracks').onclick=()=>{const n=id('trackBody');n.hidden=!n.hidden;id('toggleTracks').setAttribute('aria-expanded',String(!n.hidden));if(!n.hidden)lanes()};
- return (c,i,t,refresh=false)=>{
+ function syncStage(c,i,t,refresh=false){
   if(!c)return;
   if(c!==card||index!==i||refresh){
    if(index!==i||c.id!==card?.id){selected='';if(acting.startsWith('prop'))acting='host'}
@@ -539,6 +596,7 @@ export function mount(api){
   }
   id('lanes').style.setProperty('--pos',Math.min(100,Math.max(0,t/span(c)*100))+'%');
  }
+ return {syncStage,addMediaProp}
 }
 export {review} from './review.js';
 export {splitMarks} from './marks.js';

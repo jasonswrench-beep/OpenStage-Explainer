@@ -1,9 +1,12 @@
 import {lessonClock,sceneTarget,replaceScene} from "./sceneTiming.js";
+import {recentDetails,renderRecovery} from "./recovery.js";
 import {maxSeconds,maxMs,maxScenes,withinDuration,tooLong,checkedSampleCount} from "./duration.js";
 import {installNavigation,markCurrent,labelScene,focusScript,focusControl} from './firstUse.js';
 import {chooseStartingCast} from './startCast.js';
 import {backgroundPanel} from './backgroundPanel.js';
 import {validateBackgrounds} from './backgroundAssets.js';
+import {checkPropMedia,propIds,propPicture,sceneMedia,mergePictures} from './media.js';
+import {measureProp} from './props.js';
 import {prepareCast,campusLesson as animatedExample,setupExample} from "./animated.js";
 import {applyLessonCollection,lessonCollection,lessonCollections,validCollection} from "./lessonCollections.js";
 import {applyCastLook,castName,castScenes,castVoice,validCastAssignments,                   } from "./lessonCast.js";
@@ -99,24 +102,45 @@ async function home(){
   el("templateNote").textContent="";refreshTemplates();
   resultLine("");refreshCount();el("home").hidden=false;el("edit").hidden=true;el("recent").replaceChildren();
   el("saved").hidden=true;status("");focusScript();
-  const rows=await invoke                                                          ("recent");
-  if(!rows.length)el("recent").textContent="Lessons you make will appear here.";
+  await refreshRecent();
+}
+let libraryRequest=0;
+async function refreshRecent(){
+  const request=++libraryRequest;
+  const rows=await invoke("recent");
+  if(request!==libraryRequest)return;
+  el("recent").replaceChildren();
+  if(!rows.length)el("recent").textContent="Your lessons and their saved versions will appear here.";
   for(const row of rows){
     const b=document.createElement("button"),s=document.createElement("small");
-    s.textContent=(row.recovered?"Recovered · ":"")+new Date(Number(row.when)/1000).toLocaleString();
+    s.textContent=recentDetails(row);
     b.append(row.title||"Untitled lesson",s);
     b.onclick=async()=>{try{
-      if(busy)return;if(track||pendingText){notice("Finish or remove your import before opening a project.",true);return}if(dirty)await checkpoint();
-      const p=await invoke         ("load_project",{project:row.id,previous:false});
-      if(p.id!==row.id)throw Error("Project ID mismatch.");
-      validate(p);project=p;dirty=false;loadDraftFields(p);
+      if(busy)return;
+      if(row.recovered||(row.draft&&row.scenes))return await showRecovery(row.id);
+      if(track||pendingText){notice("Finish or remove your import before opening a project.",true);return}
+      let p;
+      lock(true);
+      try{
+        if(dirty)await checkpoint();
+        try{
+          p=await invoke("load_project",{project:row.id,previous:false});
+          if(p.id!==row.id)throw Error("Project ID mismatch.");
+          validate(p);
+        }catch(error){
+          lock(false);
+          return await showRecovery(row.id,String(error));
+        }
+        project=p;dirty=false;undo=[];redo=[];clips.clear();pictures.clear();loadDraftFields(p);
+      }finally{lock(false)}
       if(!p.cards.length){status("Draft reopened. Check the words, then preview your lesson.");focusScript();return;}
       await prepare();
     }catch(e){report(e)}};
     const recovery=document.createElement("button"),entry=document.createElement("div");
     recovery.textContent="Recovery";recovery.setAttribute("aria-label","Recovery for "+(row.title||"Untitled lesson"));
     recovery.onclick=()=>void showRecovery(row.id).catch(report);
-    entry.className="recentEntry";entry.append(b,recovery);el("recent").append(entry);
+    entry.className="recentEntry";entry.classList.toggle("saveWarning",!!row.recovered);
+    entry.append(b,recovery);el("recent").append(entry);
   }
 }
 const playhead=lessonClock(voice,attach,draw);
@@ -218,6 +242,7 @@ async function prepare(index=0,generate=false){
     await prepareCast(project);
     await loadMotion(project);
     await loadSoundtrack(project);
+    for(const item of project.media||[])await pictureReady(item.data);
     abort.signal.throwIfAborted();
     if(generate)await checkpoint();
     let samples=0;
@@ -244,7 +269,7 @@ wire("make",async()=>{
   audition.pause();
   const source=script.value;
   const result=buildPairedDraft()??(namedMode()?dialogue(source,input("columns").checked,false):plan(source,input("columns").checked));
-  designNewLesson(result.cards);applyPairedSpeakers(result.cards);for(const card of result.cards)assignReader(card);
+  designNewLesson(result.cards,result);applyPairedSpeakers(result.cards);for(const card of result.cards)assignReader(card);
   if(project.cards.length)project=Object.assign(fresh(),{collection:project.collection,castAssignments:project.castAssignments});
   Object.assign(project,result,{source,draft:source,columns:input("columns").checked});
   if(!project.title.trim())project.title=groups(result.cards[0].text,40,6)[0];
@@ -468,6 +493,7 @@ function validate(p        ) {
       [undefined,0,500,1000,2000,5000,8000,12000].includes(c.hold)&&
       (c.gain===undefined||(Number.isFinite(c.gain)&&c.gain>=0&&c.gain<=1.5))))
     throw Error("This project uses unsupported scene settings.");
+  checkPropMedia(p);
 }
 function wordOptions(card     ) {
   const anchor=el                   ("anchor");
@@ -554,7 +580,20 @@ input("sound").onchange=()=>{
   if(f)void importAudio(f,"import");
 };
 
-const syncStage=mount({
+const {syncStage,addMediaProp}=mount({
+  beginProps:()=>{
+    if(busy||current<0||!project.cards[current])return;
+    voice.pause();
+    return {project,index:current,card:project.cards[current],serial:editSerial};
+  },
+  samePropScene:opened=>!!opened&&!busy&&project===opened.project&&current===opened.index&&
+    project.cards[current]===opened.card&&editSerial===opened.serial,
+  paintProps:(canvas,next)=>{
+    const local=Math.max(0,playhead.read()-times[current]);
+    const moment=Math.min(Math.max(0,next.cards[current].ms-1),local<100?1000:local);
+    story(next,()=>true,clips)(canvas.getContext('2d'),times[current]+moment,cc);
+  },
+  checkProps:next=>{checkProjectSize(next);validate(next)},
   openScene:(name,applied)=>openTeachingScene(name,applied),
   applyStyle:style=>{
     if(busy||current<0||characterStyle(project.characterStyle).id===style)return false;
@@ -1166,7 +1205,8 @@ async function createRecording(pcm             ){
   try{
     if(dirty)await checkpoint();
     const next=Object.assign(fresh(),result,{id:old.cards.length?fresh().id:old.id,revision:old.cards.length?0:old.revision},{title:input("lessonDraftTitle").value.trim()||trackTitle,source:script.value,draft:script.value,columns:input("columns").checked,draftLayout:old.draftLayout,collection:old.collection,castAssignments:old.castAssignments});
-    designNewLesson(next.cards);applyPairedSpeakers(next.cards);const imported=new Map                     ();
+    designNewLesson(next.cards,next);applyPairedSpeakers(next.cards);const imported=new Map                     ();
+    for(const item of next.media||[])await pictureReady(item.data);
     for(const [i,card] of next.cards.entries()){
       abort.signal.throwIfAborted();
       notice("Preparing recording · scene "+(i+1)+" of "+next.cards.length);
@@ -1704,59 +1744,50 @@ btn("openChapters").onclick=()=>{
 btn("closeChapters").onclick=()=>chaptersDialog.close();
 const recoveryDialog=el                   ("recoveryDialog");
                                                                                                                               
-async function showRecovery(id       ){
+let recoveryRequest=0;
+async function showRecovery(id,reason=""){
  if(busy||recoveryDialog.open)return;
  if(track||pendingText){notice("Finish or remove the current import before opening a recovery copy.",true);return}
  voice.pause();
+ const request=++recoveryRequest;
  if(dirty)await checkpoint();
+ if(request!==recoveryRequest||busy||recoveryDialog.open)return;
  const list=el("recoveryVersions"),statusLine=el("recoveryNotice");list.replaceChildren();
  statusLine.textContent="Checking saved versions…";
  recoveryDialog.showModal();
  try{
   const versions=await invoke                   ("project_versions",{project:id});
-  if(!recoveryDialog.open)return;
-  statusLine.textContent=versions.length?"":"There are no recovery versions for this lesson yet.";
-  for(const version of versions){
-   const row=document.createElement("li"),label=document.createElement("strong"),detail=document.createElement("span");
-   label.textContent=version.title||"Untitled lesson";
-   const time=new Date(Number(version.when)/1000).toLocaleString();
-   detail.textContent=" · "+time+(version.state==="draft"?" · Script draft":" · "+version.scenes+" scenes");
-   row.append(label,detail);
-   if(version.missing.length){
-    const unavailable=document.createElement("p");
-    unavailable.textContent="Missing media: "+version.missing.join(", ")+".";
-    row.append(unavailable);
-   }else{
-    const open=document.createElement("button");open.textContent=version.state==="draft"?"Recover draft as a copy":"Open as a copy";
-    open.onclick=()=>void restoreCopy(id,version.version,statusLine);
-    row.append(open);
-   }
-   list.append(row);
-  }
- }catch(error){statusLine.textContent=error instanceof Error?error.message:String(error)}
+  if(!recoveryDialog.open||request!==recoveryRequest)return;
+  const notice=renderRecovery(list,versions,(version,scriptOnly)=>void restoreCopy(id,version,scriptOnly,statusLine));
+  statusLine.textContent=[reason,notice].filter(Boolean).join(" ");
+ }catch(error){if(request===recoveryRequest)statusLine.textContent=error instanceof Error?error.message:String(error)}
 }
-async function restoreCopy(original       ,version       ,message            ){
+async function restoreCopy(original,version,scriptOnly,message){
  if(busy)return;
  lock(true);recoveryDialog.inert=true;message.textContent="Preparing the recovery copy…";
  try{
   if(dirty)await checkpoint();
   const newProject=uid();
-  const copy=await invoke         ("recover_checkpoint",{project:original,version,newProject});
+  const copy=await invoke("recover_checkpoint",{project:original,version,newProject,scriptOnly});
   if(copy.id!==newProject)throw Error("The recovery copy returned an unexpected project ID.");
   validate(copy);
   project=copy;undo=[];redo=[];clips.clear();pictures.clear();dirty=false;
-  script.value=copy.draft;input("columns").checked=copy.columns;input("lessonDraftTitle").value=copy.title;
-  clearTiming();refreshTemplates();refreshCount();
+  loadDraftFields(copy);
+  resultLine("");el("saved").hidden=true;
   recoveryDialog.close();
   if(copy.cards.length){
    lock(false);await prepare();
    if(!el("edit").hidden)feedback("Opened a recovery copy. The original is in Recent projects.");
   }else{
    el("home").hidden=false;el("edit").hidden=true;
-   el("templateNote").textContent="Recovered script ready to edit.";
-   script.focus();
+   lock(false);focusScript();
+   status("Recovered a separate script. Preview it to create new scenes. The original is unchanged.");
+   await refreshRecent();
   }
- }catch(error){message.textContent=error instanceof Error?error.message:String(error)}
+ }catch(error){
+  if(recoveryDialog.open)message.textContent=error instanceof Error?error.message:String(error);
+  else report(error);
+ }
  finally{recoveryDialog.inert=false;lock(false)}
 }
 recoveryDialog.oncancel=event=>{if(busy)event.preventDefault()};
@@ -1915,6 +1946,7 @@ backgroundPanel({
 });
 
 mediaPanel({
+ addMediaProp:item=>{measureProp(propPicture(item,pictures));addMediaProp(item)},
  project:()=>project,ready:pictureReady,remember,checkSize:checkProjectSize,changed:()=>{renderer=story(project,()=>voice.paused,clips);draw();soon()},
  apply:async item=>{
   if(current<0)return;
@@ -2023,12 +2055,12 @@ wire("copySceneAcross",async()=>{
  if(!card.take||!samples)throw Error("Prepare the scene narration first.");
  lock(true);
  try{
-  const media=project.media?.find(item=>item.id===card.mediaId);
+  const art=sceneMedia(project,card);
   const motion=project.motionClips?.find(item=>item.id===card.motionClip?.id);
-  if(card.mediaId&&!media||card.motionClip&&!motion)throw Error("The scene has missing artwork.");
+  if(card.motionClip&&!motion)throw Error("The scene has missing artwork.");
   const wav=await invoke             ("get_take",{project:project.id,digest:card.take});
   if(!wav?.byteLength)throw Error("This scene’s recording could not be read.");
-  sceneClipboard={card,wav,background:project.backgrounds?.find(it=>it.id===card.background?.id),samples:samples.slice(),media:structuredClone(media),motion:structuredClone(motion)};
+  sceneClipboard={card,wav,background:project.backgrounds?.find(it=>it.id===card.background?.id),samples:samples.slice(),art:structuredClone(art),motion:structuredClone(motion)};
   btn("pasteSceneAcross").disabled=false;
   feedback("Scene copied. Open another lesson and choose Scene → Paste after this scene.");
  }finally{lock(false)}
@@ -2052,18 +2084,14 @@ wire("pasteSceneAcross",async()=>{
   throw Error("There is room for up to 90 scenes or ten minutes in this lesson.");
  if(cards.reduce((n,c)=>n+(c.image?.length||0),0)>3000000)
   throw Error("There is no room for this scene’s picture.");
- const media=[...project.media??[]],motionClips=[...project.motionClips??[]];
- if(copied.media){
-  const incoming=copied.media;
-  card.mediaId=mergeSceneAsset(media,incoming,item=>item.data===incoming.data&&item.name===incoming.name&&item.credit===incoming.credit&&item.description===incoming.description);
- }
+ const {media,backgrounds}=mergePictures(card,project,copied.art),motionClips=[...project.motionClips??[]];
  if(copied.motion&&card.motionClip){
   const incoming=copied.motion;
   card.motionClip.id=mergeSceneAsset(motionClips,incoming,item=>item.data===incoming.data&&item.frames===incoming.frames&&item.width===incoming.width&&item.height===incoming.height);
  }
  const next={...project,cards,media,motionClips};
-  if(copied.background&&!project.backgrounds?.some(it=>it.id===copied.background.id))
-    next.backgrounds=[...project.backgrounds??[],{...copied.background}];
+ if(copied.background&&!backgrounds.some(it=>it.id===copied.background.id))backgrounds.push({...copied.background});
+ if(backgrounds.length)next.backgrounds=backgrounds;
  if(!validMedia(media)||media.reduce((bytes,item)=>bytes+item.data.length,0)>3000000||!validMotionLibrary(next))
   throw Error("Remove unused artwork or animation clips to make room.");
  validate(next);checkProjectSize(next);
@@ -2071,6 +2099,7 @@ wire("pasteSceneAcross",async()=>{
  try{
   const image=mediaData(next,card);
   if(image)await pictureReady(image);
+  for(const item of sceneMedia(next,card).media)await pictureReady(item.data);
   if(await storeAudio(project.id,copied.wav)!==card.take)throw Error("This scene’s recording could not be verified.");
   await loadMotion(next);
   remember();clips.set(card.take,copied.samples);
@@ -2309,8 +2338,10 @@ const designStorage="OpenStage.Explainer.designs.v1";
 function readDesigns()             {
  const raw=localStorage.getItem(designStorage);
  const data=raw?JSON.parse(raw):{castList:[],setups:[]};
- if(!Array.isArray(data?.setups)||!Array.isArray(data?.castList)||!validShelf(data.setups,data.castList))
+ if(!Array.isArray(data?.setups)||!Array.isArray(data?.castList)||!validShelf(data.setups,data.castList)||
+    !validMedia(data.media)||data.media?.some(item=>item.originalId))
   throw Error('Could not read this device’s saved designs.');
+ checkPropMedia({...data,cards:[]});
  return data
 }
 btn("localLibrary").onclick=()=>{
@@ -2331,18 +2362,31 @@ btn("localLibrary").onclick=()=>{
      copy.setAttribute('aria-label',copy.textContent+' · '+title(item));
      const duplicate=target.some(t=>title(t).trim().toLowerCase()===title(item).trim().toLowerCase());
      if(duplicate){copy.disabled=true;copy.textContent='Name already used'}
-     copy.onclick=()=>{
+      copy.onclick=async()=>{
       try{
-       if(duplicate)return;
+        if(duplicate||copy.disabled)return;
        if(target.length>=max)throw Error('Remove an unused '+label.toLowerCase()+' first.');
-       if(onDevice)remember();
-       target.push(structuredClone(item));
+        const saved=structuredClone(item),usesPictures=saved.setup&&propIds(saved.setup).length;
+        let media;
+        if(usesPictures){
+         const sourceArt=sceneMedia(onDevice?device:project,saved.setup);
+         media=mergePictures(saved.setup,onDevice?project:device,sourceArt,!onDevice).media;
+         if(onDevice){
+          copy.disabled=true;
+          checkProjectSize({...project,media,setups:[...project.setups??[],saved]});
+          for(const entry of media)await pictureReady(entry.data);
+          if(!copy.isConnected||!libraryDialog.open)return;
+         }else device.media=media
+        }
+        if(onDevice){remember();if(media)project.media=media}
+        target.push(saved);
        if(onDevice){
         project.castList=lesson.castList;project.setups=lesson.setups;soon();
         syncStage(project.cards[current],current,playhead.read()-times[current],true)
        }else localStorage.setItem(designStorage,JSON.stringify(device));
        fillLibrary();message.textContent=title(item)+(onDevice?' added to this project.':' saved on this device.')
-      }catch(e){message.textContent=e instanceof Error?e.message:String(e)}
+        if(usesPictures&&!onDevice)message.textContent+=' Device setups keep small picture copies. Save Project keeps the full PNGs.';
+       }catch(e){copy.disabled=false;fillLibrary();message.textContent=e instanceof Error?e.message:String(e)}
      };
      row.append(name,copy);
      if(onDevice){
@@ -2351,9 +2395,11 @@ btn("localLibrary").onclick=()=>{
       remove.onclick=()=>{
        if(remove.textContent==='Remove'){remove.textContent='Confirm removal';remove.setAttribute('aria-label','Confirm removal of '+title(item));return}
        try{
-        items.splice(i,1);localStorage.setItem(designStorage,JSON.stringify(device));
+         items.splice(i,1);
+         if(device.media)device.media=device.media.filter(m=>device.setups.some(row=>propIds(row.setup).includes(m.id)));
+         localStorage.setItem(designStorage,JSON.stringify(device));
         fillLibrary();message.textContent='Local copy removed. Saved lessons are unchanged.'
-       }catch(e){items.splice(i,0,item);message.textContent='Could not remove the local copy.'}
+        }catch(e){fillLibrary();message.textContent='Could not remove the local copy.'}
       };
       row.append(remove)
      }
@@ -2381,7 +2427,10 @@ function loadStartDesigns(){
  startDesign.replaceChildren();
  for(const [title,key] of [['Automatic visuals',''],['Studio presenter','presenter'],['Two-person conversation','conversation'],['Named dialogue','named']])
   startDesign.add(new Option(title,key));
- try{designChoices=readDesigns().setups}catch{designChoices=[]}
+ try{
+  const library=readDesigns();
+  designChoices=library.setups.map(row=>({...row,media:sceneMedia(library,row.setup).media}))
+ }catch{designChoices=[]}
  designChoices.forEach((s,i)=>startDesign.add(new Option('My setup · '+s.name,'local'+i)));
  startDesign.value=selected.startsWith('local')?'':selected;
  describeDesign()
@@ -2393,9 +2442,13 @@ function describeDesign(refreshTiming=true){
  el('designExplanation').textContent=mode==='named'?'Start each line with a name and a colon. Use Narrator for an offstage voice.':mode==='conversation'?'Alternate speakers by scene. Choose a second voice below or import a recording.':mode==='presenter'?'One presenter opens and closes the lesson. Middle scenes can show pictures.':mode?'Use this saved setup for all scenes.':'Explainer chooses visuals from your words.'
 }
 startDesign.onchange=()=>{const wasNamed=!el("namedExample").hidden;if(project.draftLayout){delete project.draftLayout;btn("clearLessonTemplate").hidden=true;btn("replaceTemplateScript").hidden=true;el("templateNote").textContent="Lesson style changed. Your words are still here.";soon()}describeDesign(wasNamed!==namedMode())};
-function designNewLesson(cards       ){
+function designNewLesson(cards,target){
  const mode=startDesign.value;
- if(mode.startsWith('local'))startLesson(cards,'custom',designChoices[Number(mode.slice(5))]?.setup);
+ if(mode.startsWith('local')){
+  const selected=designChoices[Number(mode.slice(5))];
+  startLesson(cards,'custom',selected?.setup);
+  if(selected?.media.length)target.media=structuredClone(selected.media)
+ }
  else startLesson(cards,mode);
  applyTemplate(cards,project.draftLayout);
  applyLessonCollection(cards,project.collection,namedMode()||mode==='conversation');

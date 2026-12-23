@@ -113,6 +113,9 @@ function metadata(project) {
     ids.add(entry.id);
   }
   if(pixels>maxBackgrounds*4096*1024)throw Error('These backgrounds exceed the 134 megapixel project limit.');
+  for(const item of project.media||[]){
+    if(item.originalId!==undefined&&!ids.has(item.originalId))throw Error('The original image for a prop is missing.');
+  }
   for(const card of project.cards||[]) {
     const b=card.background;
     if(b!==undefined && (!fields(b,['id','x','y','floor','fullFrame','title']) || !ids.has(b.id) ||

@@ -2032,6 +2032,27 @@ function dressed(c,actor,opt,stats){
  c.restore();c.setTransform(1,0,0,1,0,0);stats.renderer='articulated curves';return stats
 }
 
+// Eli reaches across his chest with the near arm in a turned view. The
+// opposite arm's pointing sprite has the right thumb direction but exposes
+// the palm. Draw the back of this hand in wrist space instead. The index
+// leads the knuckles, the thumb is behind it and the folded fingertips
+// disappear on the far side. Mirroring the actor also mirrors this reach.
+function orangePointBack(c,wrist,angle,radius,line,skin,ink,shade){
+ const scale=(radius-line*.45)/14;
+ c.save();c.translate(...wrist);c.rotate(rad(angle+90));c.scale(scale,scale);
+ c.lineJoin='round';c.lineCap='round';c.lineWidth=line/scale;c.strokeStyle=ink;
+ const thumb=new Path2D('M4 -12 C8 -16 12 -27 16 -29 Q22 -32 24 -26 C25 -23 23 -20 22 -16 L19 -9Z');
+ c.fillStyle=shade||skin;c.fill(thumb);c.stroke(thumb);
+ const back=new Path2D('M-1 -14 C8 -14 12 -19 22 -19 L59 -19 Q66 -19 66 -13 Q66 -7 59 -7 L37 -6 Q40 -1 36 3 Q37 8 33 11 Q32 17 25 17 C14 18 9 14 -1 14');
+ c.fillStyle=skin;c.fill(back);
+ c.fillStyle=shade||skin;
+ c.fill(new Path2D('M0 11 C14 11 24 19 33 9 Q32 17 25 17 C14 18 9 14 0 14Z'));
+ c.stroke(back);
+ c.lineWidth*=.75;
+ c.stroke(new Path2D('M37 -6 Q35 -8 31 -8 M36 3 Q34 1 31 1 M33 11 Q31 9 28 9'));
+ c.restore()
+}
+
  // The same sleeve and wrist construction is used from every direction.
  // A turned drawing can project the three joints before the outlines are
  // built. All edges are perpendicular to the projected bones in that frame.
@@ -2055,7 +2076,8 @@ function garmentArm(c,actor,opt,stats,spec,border,i,projection){
   const tangent=(source?-1:1)*d.registration.slope,phi=rad(handAngle)+Math.atan(tangent),palm=[sign*Math.cos(phi),sign*Math.sin(phi)];
   const handScale=projection?.handScale||1;
   const wristRadius=(spec.wrist?.[i]||rw)*handScale/Math.hypot(1,tangent);
-  const swap=getMesh(actor,side,stats.hands[i]);
+  const backPoint=id==='puppet-orange'&&i===0&&source===1&&stats.hands[i]==='point';
+  const swap=backPoint?{swapped:true}:getMesh(actor,side,stats.hands[i]);
   stats.joints.push([p,e,v].map(pixel));stats.swapped.push(!!swap.swapped);stats.front.push(front);
   // The leading rim follows the upper bone. The rolled fabric stops just
   // short of the elbow in deep flexion, leaving room for the forearm.
@@ -2068,6 +2090,7 @@ function garmentArm(c,actor,opt,stats,spec,border,i,projection){
   const skinShade=skin.replace(/[0-9a-f]{2}/gi,s=>Math.round(parseInt(s,16)*.84).toString(16).padStart(2,'0'));
   const armShadow=long||three?shade:skinShade;
   function hand(){
+   if(backPoint)return orangePointBack(c,v,handAngle,wristRadius,line,skin,ink,shade);
    const box=swap.box||d.layers[side].box,surface=swap.surface||images[side];
    c.save();c.translate(...v);c.rotate(rad(handAngle));if(handScale!==1)c.scale(handScale,handScale);c.translate(-rx,-ry);
    c.beginPath();c.moveTo(box[0],ry+(box[0]-rx)*tangent-1.05);

@@ -1,5 +1,5 @@
 param(
-    [Parameter(Mandatory)] [ValidateSet("main","restart","voice","close","coverage","angles","draftlesson","reviselesson","castlesson","castrevise","tour","locations","reopen","film","performance","roundtrip","walk","walkagain","shortfilm","endurance","continuous","retained")] [string]$Step,
+    [Parameter(Mandatory)] [ValidateSet("main","restart","voice","close","coverage","angles","draftlesson","reviselesson","castlesson","castrevise","tour","locations","reopen","film","performance","roundtrip","walk","walkagain","shortfilm","endurance","continuous","retained","props","propreturn")] [string]$Step,
     [Parameter(Mandatory)] [ValidatePattern('^run-[0-9]+$')] [string]$Trial
 )
 $ErrorActionPreference="Stop"
@@ -43,10 +43,10 @@ if($Step -in @("shortfilm","endurance")){
     Copy-Item -LiteralPath $source -Destination $inputs -Force
 }
 if($Step -eq "voice"){Copy-Item -LiteralPath (Join-Path $workspace "qa\script.docx") -Destination $inputs -Force}
-if($Step -in @("locations","performance")){Copy-Item -LiteralPath (Join-Path $workspace "fixtures\Locations-2.osexplain") -Destination $inputs -Force}
-if($Step -in @("roundtrip","walkagain")){
+if($Step -in @("locations","performance","props")){Copy-Item -LiteralPath (Join-Path $workspace "fixtures\Locations-2.osexplain") -Destination $inputs -Force}
+if($Step -in @("roundtrip","walkagain","propreturn")){
     $saved=@(Get-ChildItem -File -LiteralPath (Join-Path $directory "Exports\Projects") -Filter "*.osexplain")
-    if($saved.Count -ne 1){throw "Run performance or walk first in this trial."}
+    if($saved.Count -ne 1){throw "Run the matching first phase in this trial."}
     Copy-Item -LiteralPath $saved[0].FullName -Destination (Join-Path $inputs "Performance.osexplain")
 }
 $exe=Join-Path $run "OpenStage-Test.exe"

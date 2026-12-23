@@ -12,11 +12,11 @@ try {
     if (!$VerifyOnly) {
         Invoke-OpenStageCheck 'qa-docx'
         Invoke-OpenStageCheck 'narration'
-        foreach ($group in 'primary','lesson','continuous','quick','endurance','advanced','practice') {
+        foreach ($group in 'props','primary','lesson','continuous','quick','endurance','advanced','practice') {
             & .\scripts\native-trials.ps1 -Group $group -Offset $Offset
         }
     }
-    foreach ($number in 651,661,662,663,664,665,666,671,672,673,674,681,682,683) {
+    foreach ($number in 651,661,662,663,664,665,666,671,672,673,674,676,681,682,683) {
         $run = "qa/run-$($number+$Offset)"
         if ((Get-FileHash "$run/OpenStage-Test.exe").Hash -ne $proof.test) {
             throw "Different executable in $run"
@@ -34,7 +34,10 @@ try {
     Invoke-OpenStageCheck 'check-locations' @((672+$Offset))
     Invoke-OpenStageCheck 'check-performance' @((673+$Offset))
     Invoke-OpenStageCheck 'check-film' @((674+$Offset))
+    Invoke-OpenStageCheck 'check-props' @((676+$Offset))
     if ($WithBrowser) {
+        node scripts/check-recovery.cjs
+        if ($LASTEXITCODE) { throw 'Recovery layout and keyboard checks failed.' }
         node scripts/check-player.cjs
         if ($LASTEXITCODE) { throw 'Offline player verification failed.' }
         node scripts/check-video.cjs $Offset

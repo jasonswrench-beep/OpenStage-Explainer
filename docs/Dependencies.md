@@ -8,4 +8,6 @@ The Windows speech test calls a locally installed voice. The optional Avatar voi
 
 The native host reads and writes projects with the ZIP dependency pinned in Cargo.lock. Desktop export uses WebView2 and the available Windows codecs. FFmpeg, ffprobe, Python, NumPy, Pillow, python-docx, 7-Zip and Playwright are development or verification tools. The end user does not need to install them.
 
+The numbered prop collection was supplied as 61 transparent PNGs. The desktop build uses the WebP illustrations and PNG thumbnails in scene/illustrations. The optional preparation script scripts/prepare-props.cjs uses Sharp 0.35.6 to regenerate them from the source folder. Standard builds verify the packed digests and require no local source artwork or Sharp installation.
+
 These samples are private test material. Review rights for test audio, imagery, generated output, branding and dependencies before public distribution.

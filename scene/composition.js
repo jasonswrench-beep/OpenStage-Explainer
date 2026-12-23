@@ -12,7 +12,7 @@ import {label} from "./render.js";
 import {paintCaption} from "./captionAccess.js";
 import {paintReflection,reflectionAt} from "./lessonPacing.js";
 import { timing } from "./lesson.js";
-import {mediaData} from './media.js';
+import {mediaData,propPicture} from './media.js';
 import {brand} from './brand.js';
 import {paintOverlay} from './overlays.js';
 import {paintMotion} from './motionClips.js';
@@ -63,6 +63,7 @@ export function wrapTitle(text, measure, width) {
 }
 export function story(p, poster = () => false, clips) {
     const times = timing(p), designs = p.cards.map(design);
+    const propImage=id=>propPicture(p.media?.find(item=>item.id===id),pictures);
     const dark = p.style !== "Paper", chalk = p.style === "Chalk", theme=brand(p),fg = dark ? "#fff9ed" : theme.ink;
     const hues = [theme.primary,theme.accent,"#9ccaff","#ffae94"];
     const cache = new Map();
@@ -132,7 +133,7 @@ export function story(p, poster = () => false, clips) {
         }else if (designs[i].layout !== "Classic") {
             const active=turnAt(card,designs[i],t);
             const voice=speechAt(card,clips?.get(card.take||''),t,still||active==='Off');
-            const frame={...designs[i],speaker:active==='Off'?designs[i].speaker:active,form:voice.form};
+            const frame={...designs[i],speaker:active==='Off'?designs[i].speaker:active,form:voice.form,propImage};
             stage(c,card,frame,height,fg,phase,still?0:t,voice.level,zoom,im,still,t,p.characterStyle);
         }
         else {

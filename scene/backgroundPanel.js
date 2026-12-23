@@ -2,6 +2,7 @@ import {importBackground,imageFor,backgroundBytes,validateBackgrounds,maxBackgro
 import {geometry,defaults,eligible} from './blocking.js';
 import {design} from './design.js';
 import {wireChoices} from './firstUse.js';
+import {propOriginals} from './media.js';
 
 const el=id=>document.getElementById(id);
 const framing=id=>({id,x:50,y:50,floor:63});
@@ -29,6 +30,7 @@ export function backgroundPanel(api){
   const terms=rooms.map(room=>searchText(room.name+' '+(room.keywords||'')));
   const samples=new Map();
   let project,index,card,items,selected,busy=false,pending=0,controls=new Map();
+  let originals=[],initial=[];
   function filterIncluded(){
     const words=searchText(search.value).split(' ').filter(Boolean);
     let count=0;
@@ -47,7 +49,7 @@ export function backgroundPanel(api){
     el('bgIncluded').setAttribute('aria-pressed',String(included));
     el('bgProject').setAttribute('aria-pressed',String(!included));
     if(included)filterIncluded();
-    else el('bgUsage').textContent=items.length+' of '+maxBackgrounds+' images · '+mb(items.reduce((n,it)=>n+backgroundBytes(it.id),0))+' of 96 MB';
+    else el('bgUsage').textContent=(items.length+originals.length)+' of '+maxBackgrounds+' images'+(originals.length?' including '+originals.length+' prop originals':'')+' · '+mb([...items,...originals].reduce((n,it)=>n+backgroundBytes(it.id),0))+' of 96 MB';
     el('bgProject').textContent='Project ('+items.length+')';
   }
   async function showRoom(room){
@@ -90,7 +92,7 @@ export function backgroundPanel(api){
     notice.classList.toggle('problem',error);notice.textContent=text;
   }
   function dirty(){
-    return JSON.stringify(items)!==JSON.stringify(project.backgrounds||[]);
+    return JSON.stringify(items)!==JSON.stringify(initial);
   }
   function state(){
     const shot={id:selected.id,x:+x.value,y:+y.value,floor:+floor.value};
@@ -152,7 +154,7 @@ export function backgroundPanel(api){
       el('bgName').value=entry.name;
       el('bgName').readOnly=!items.includes(entry);
       el('bgResolution').textContent=entry.width+' × '+entry.height+' px · '+mb(backgroundBytes(entry.id))+' MB · '+used+(used===1?' scene':' scenes');
-      el('bgRemove').hidden=used>0||!items.includes(entry);
+      el('bgRemove').hidden=used>0||!items.includes(entry)||!!project.media?.some(m=>m.originalId===entry.id);
       if(!usesStage(card,index))message('Applying the background switches this scene to a presenter layout. Save the library alone to keep the layout.');
     }else{
       el('bgResolution').textContent='Current scene';
@@ -181,7 +183,9 @@ export function backgroundPanel(api){
     if(!api.ready()||popup.open)return;
     api.pause();
     project=api.get();index=api.index();card=project.cards[index];
-    items=structuredClone(project.backgrounds||[]);controls.clear();selected=null;
+    originals=propOriginals(project);
+    initial=(project.backgrounds??[]).filter(b=>!originals.includes(b));
+    items=structuredClone(initial);controls.clear();selected=null;
     full.width=el('board').width;full.height=el('board').height;
     all.checked=false;
     fullFrame.checked=!!card.background?.fullFrame;
@@ -201,13 +205,14 @@ export function backgroundPanel(api){
     const problems=[];
     try{
       for(const [i,file] of files.entries()){
-        if(items.length>=maxBackgrounds){problems.push('The project holds '+maxBackgrounds+' backgrounds.');break}
+        if(items.length+originals.length>=maxBackgrounds){problems.push('The project holds '+maxBackgrounds+' backgrounds and PNG originals in total.');break}
         message('Reading '+(i+1)+' of '+files.length+'…');
         try{
           const item=await importBackground(file);
+          if(originals.some(b=>b.id===item.id)){problems.push('This PNG is already in My media.');continue}
           const prior=items.find(it=>it.id===item.id);
           if(prior){duplicates++;chosen??=prior;continue}
-          validateBackgrounds({...project,backgrounds:[...items,item]});
+          validateBackgrounds({...project,backgrounds:[...items,...originals,item]});
           items.push(item);added++;
           if(added===1)chosen=item;
         }catch(e){problems.push(file.name+' — '+e.message)}
@@ -238,8 +243,8 @@ export function backgroundPanel(api){
         return c;
       });
       const library=mode==='apply'&&!items.includes(selected)?[...items,selected]:items;
-      const next={...project,cards,backgrounds:library};
-      if(!library.length)delete next.backgrounds;
+      const next={...project,cards,backgrounds:[...library,...originals]};
+      if(!next.backgrounds.length)delete next.backgrounds;
       validateBackgrounds(next);
       api.commit(next,mode==='remove'?'Built-in set restored.':mode==='library'?'Project backgrounds updated.':
         selected.name+' applied to '+(count===1?'scene '+(index+1):count+' scenes')+'.');

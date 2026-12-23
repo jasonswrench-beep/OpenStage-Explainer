@@ -1,5 +1,5 @@
 param(
-    [Parameter(Mandatory)] [ValidateSet("lesson","primary","advanced","camera","locations","tour","practice","other","continuous","endurance","quick")] [string]$Group,
+    [Parameter(Mandatory)] [ValidateSet("lesson","primary","advanced","camera","locations","tour","practice","other","continuous","endurance","quick","props")] [string]$Group,
     [int]$Offset=340
 )
 # Run the isolated Windows checks in dependency order, keeping each run's log.
@@ -13,6 +13,7 @@ $groups=@{
   camera=@("673 performance roundtrip")
   locations=@("671 walk walkagain","672 locations reopen","674 film")
   tour=@("675 tour")
+  props=@("676 props propreturn")
   continuous=@("681 continuous retained")
   quick=@("682 shortfilm")
   endurance=@("683 endurance")

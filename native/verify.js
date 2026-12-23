@@ -356,6 +356,72 @@
       summary.wrists=p.cards.filter(c=>c.hostRig?.wrists||c.guestRig?.wrists).length;
       check(summary.wrists>0,"Missing wrist adjustments");
       await exportVideo(false);
+    }else if(step==="props"||step==="propreturn"){
+      const first=step==="props";
+      await enter(first?"locations":"performance");
+      if(first){
+        const openGallery=async()=>{
+          $("quickProps").click();
+          await wait(()=>$("propDialog").open,"open prop library");
+        };
+        const choose=async query=>{
+          change($("propSearch"),query);
+          await wait(()=>!$("propApply").disabled||$("propStatus").classList.contains("problem"),"preview "+query);
+          check(!$("propApply").disabled,$("propStatus").textContent);
+        };
+        const add=async()=>{
+          $("propApply").click();
+          await wait(()=>!$("propDialog").open||$("propStatus").classList.contains("problem"),"insert prop");
+          check(!$("propDialog").open,$("propStatus").textContent);
+          await readyOrError(ready,"editor after prop insertion");
+        };
+        await openGallery();
+        check($("propGrid").children.length===85,"Incomplete prop library");
+        change($("propCategory"),"illustrations","change");
+        const tiles=Array.from($("propGrid").querySelectorAll("img"));
+        check(tiles.length===61,"Incomplete illustration collection");
+        for(const image of tiles)image.loading="eager";
+        await Promise.all(tiles.map(image=>image.decode()));
+        summary.thumbnails=tiles.length;
+        await choose("card reader");
+        check($("propName").textContent==="Payment terminal","Search by synonym failed");
+        $("propClose").click();
+        await openGallery();
+        check($("propScene").textContent.includes("0 of 6"),"Cancel added a prop");
+        await choose("OS-01");
+        change($("propScale"),105);
+        await add();
+        await openGallery();
+        await choose("OS-18");
+        $("propStar").click();
+        await add();
+        selectStage("Entrance","From left");
+        selectStage("Exit","To right");
+        selectStage("Time per move","1 s");
+        await scene(1);
+        await openGallery();
+        await choose("OS-13");
+        await add();
+        await scene(2);
+        await openGallery();
+        $("propScope").querySelector('[data-scope="favorites"]').click();
+        await wait(()=>!$("propApply").disabled,"favorite prop");
+        check($("propName").textContent==="Book stack","Favorite changed");
+        await add();
+      }
+      await saveCopy(first?"Prop rehearsal":"Reopened props");
+      const row=(await invoke("recent")).find(r=>r.title===(first?"Prop rehearsal":"Reopened props"));
+      const data=await invoke("load_project",{project:row.id,previous:false});
+      const [[counter,books],[divider],[other]]=data.cards.map(c=>c.blocking.props);
+      check(counter.size===105&&counter.front,"Counter placement");
+      check(books.front&&books.lift>0&&books.z>counter.z,"Countertop alignment");
+      check(books.reveal==="Left"&&books.exit==="Right"&&books.travelMs===1000,"Travel settings");
+      check(divider.behind&&!divider.front,"Background layer");
+      check(other.mediaId===books.mediaId&&data.media.length===3&&data.backgrounds.length===6,"Shared artwork");
+      summary.props=data.cards.map(c=>c.blocking.props);
+      change($("name"),"Prop rehearsal");
+      for(const time of [.2,.6,1.5,4.3,6.5,12.3])await capture(time);
+      if(!first)await exportVideo(false);
     }else if(step==="locations"){
       await enter("locations");
       await capture(1.5);

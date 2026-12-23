@@ -7,7 +7,8 @@ import {classicActor} from './classicActor.js';
 import {styledLegs} from './characterArt.js';
 import {setThemes} from './styledSets.js';
 import {travel,validTrip,stride} from './travel.js';
-import {drawProp,itemPhase,propPosition,propMotion,validProps,teachingPanel} from './props.js';
+import {drawProp,drawImageProp,measureProp,itemPhase,propPosition,validProps,teachingPanel} from './props.js';
+import {propMotion,viewBounds,travelOffsets} from './propMotion.js';
 import {gestureAt,shape as entrancePose} from './movement.js';
 import {actor,set,palette} from './cast.js';
 import {visible,clamp} from './intervals.js';
@@ -181,14 +182,23 @@ export function drawSet(c,card,d,h,local,t,energy,still,drawPicture,style){
    if(card.background)paintBackground(c,card.background,W,300);
    else if(d.place==='Campus classroom')campus(c,W,300);
    else {backdrop(c,W,d.place,style);plant(c,29,205)}}
+ const bounds=viewBounds(G,W,cam);
  const layers=[p.host];if(duo)layers.push(p.guest);if(s.showDesk)layers.push(p.desk);
  for(const layer of layers)layer.order=layer.y;
  for(const prop of s.props||[])if(!prop.panel||prop.panel==='Stage')layers.push(propPosition(prop,W,card.background));
  for(const obj of layers.sort((a,b)=>a.order-b.order)){
   const {k,x,y,size}=obj;if(!obj.prop&&cam.solo&&k!=='desk'&&k!==cam.solo)continue;if(!visible(card,k,local))continue;
-  const motion=obj.prop?propMotion(card,obj.prop,local,still):entrancePose(card,k,local,still);
-  c.save();c.globalAlpha*=motion.alpha;c.translate(x+motion.x,y+motion.y);c.scale(size*motion.scale,size*motion.scale);oval(c,0,0,k==='desk'?132:77,10,'#13273935');
-  if(obj.prop)drawProp(c,obj.prop,itemPhase(card,obj.prop,local,still),style);else if(k==='desk')table(c,style);
+  const art=obj.prop?.mediaId?measureProp(d.propImage?.(obj.prop.mediaId)):undefined;
+  const offsets=obj.prop&&travelOffsets(bounds,x,y,(art?art.width/2:123)*size,(art?art.height:238)*size,12*size);
+  const motion=obj.prop?propMotion(card,obj.prop,local,still,offsets):entrancePose(card,k,local,still);
+  c.save();c.globalAlpha*=motion.alpha;c.translate(x+motion.x,y+motion.y);c.scale(size*motion.scale,size*motion.scale);
+  if(!art&&!obj.prop?.lift){
+   c.save();
+   if(motion.shadow<1){c.globalAlpha*=motion.shadow;c.translate(0,-motion.y/(size*motion.scale))}
+   oval(c,0,0,k==='desk'?132:77,10,'#13273935');c.restore()
+  }
+  if(art)drawImageProp(c,art);
+  else if(obj.prop)drawProp(c,obj.prop,itemPhase(card,obj.prop,local,still),style);else if(k==='desk')table(c,style);
   else{
    const speaks=!duo||(d.speaker==='Left')===(k==='host'),other=k==='host'?p.guest:p.host;
    const gesture=gestureAt(card,k,local,still);
@@ -216,10 +226,13 @@ export function drawSet(c,card,d,h,local,t,energy,still,drawPicture,style){
  c.restore();
  for(const prop of s.props||[]){
   if(!prop.panel||prop.panel==='Stage'||!visible(card,prop.id,local))continue;
-  const motion=propMotion(card,prop,local,still),width=Math.min(G.w*.48,G.h*1.42),height=Math.min(G.h-12,width*.70);
+  const width=Math.min(G.w*.48,G.h*1.42),height=Math.min(G.h-12,width*.70);
   const x=G.x+(prop.panel==='Left'?10:G.w-width-10),y=G.y+(G.h-height)/2;
+  const edges={left:G.x,right:G.x+G.w,top:G.y,bottom:G.y+G.h};
+  const motion=propMotion(card,prop,local,still,travelOffsets(edges,x+width/2,y+height/2,width/2,height/2,height/2));
   c.save();c.globalAlpha*=motion.alpha;
-  c.translate(x+width/2,y+height/2+motion.y);c.scale(motion.scale,motion.scale);
+  c.beginPath();c.roundRect(G.x,G.y,G.w,G.h,card.background?.fullFrame?0:18);c.clip();
+  c.translate(x+width/2+motion.x,y+height/2+motion.y);c.scale(motion.scale,motion.scale);
   box(c,-width/2,-height/2,width,height,10,'#17354a');box(c,5-width/2,5-height/2,width-10,height-10,7,'#fffdf4');
   c.beginPath();c.roundRect(6-width/2,6-height/2,width-12,height-12,6);c.clip();
   c.scale((width-12)/172,(height-12)/145);c.translate(0,142.5);

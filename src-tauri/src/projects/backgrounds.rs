@@ -42,6 +42,17 @@ pub(super) fn ids(p: &Value) -> Result<Vec<&str>, String> {
             set.push(digest);
         }
     }
+    // PNG props and location photos share the checked, content-addressed
+    // collection. Never save a dangling link to an original image.
+    if let Some(items) = p["media"].as_array() {
+        for item in items {
+            if let Some(key) = item.get("originalId") {
+                if !set.contains(&key.as_str().ok_or("Invalid original PNG reference.")?) {
+                    return Err("The original PNG for a prop is missing.".into());
+                }
+            }
+        }
+    }
     for card in p["cards"].as_array().ok_or("Missing scenes.")? {
         if let Some(b) = card.get("background") {
             if !set.contains(&b["id"].as_str().ok_or("Invalid background reference.")?) {
@@ -177,6 +188,16 @@ pub(super) fn import_image(dir: &Path, key: &str, name: &str, bytes: &[u8]) -> R
 mod tests {
     use super::*;
     use serde_json::json;
+    #[test]
+    fn prop_original_must_travel_in_the_project() {
+        let key = "a".repeat(64);
+        let mut p = json!({"cards":[{}], "media":[{"id":"face0000face0000","originalId":key}]});
+        assert!(ids(&p).is_err());
+        p["backgrounds"] = json!([{"id":key,"name":"Pine","width":1728,"height":2304}]);
+        assert_eq!(ids(&p).unwrap(), vec![key.as_str()]);
+        p["media"][0]["originalId"] = json!(50);
+        assert!(ids(&p).is_err());
+    }
     #[test]
     fn portable_roundtrip_with_still_and_audio() {
         let dir = std::env::temp_dir().join(format!("os-locations-{}", number()));

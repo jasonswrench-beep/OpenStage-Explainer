@@ -1,8 +1,9 @@
-OpenStage Explainer for Windows     •     Preview 0.95.2
+OpenStage Explainer for Windows     •     Preview 0.95.5
 Make a captioned lesson
 
-On the new lesson screen, expand Quick start and choose Open examples
-folder. For the standard install, the app and guides are also here.
+For a first lesson, choose Try a sample and then Preview lesson. To
+find the longer examples, expand Quick start at the top and choose
+Open examples folder. The standard install also puts the guides here.
 
     %LOCALAPPDATA%\OpenStage Explainer Preview
 
@@ -37,6 +38,41 @@ folder. For the standard install, the app and guides are also here.
 
 Ctrl + / shows the shortcuts. Esc closes dialogs. If a search has text,
 Esc clears it first. Choose Undo to reverse a change.
+
+Place a prop
+    Select a scene with a presenter and choose Props beside Backgrounds.
+    Search for Service counter or 01. Check In scene, adjust Size and
+    choose Add to scene. Choose More props and add Book stack or 18.
+    The books start on the counter. Move each item separately in Stage.
+
+    Use Down from search, then the arrow keys to browse. Ctrl + Enter
+    adds the selection. Try Entrance, Exit and Replay scene. Use None
+    at both ends for a stationary prop. Lift raises it without changing
+    its depth. A scene holds up to six props.
+
+    To bring your own PNG, open My media, choose Import artwork and
+    select Use as prop. Save Project includes the selected artwork.
+
+Recover a lesson
+    On the main menu, choose Recovery beside a recent project. The
+    newest playable save is marked Latest complete. Check the time,
+    scene count and any scene changes, then choose Open as a copy.
+    The copy has its own name and separate files. Your original stays
+    in Recent projects. Save Project makes an editable backup.
+
+    An unreadable save cannot be opened. If a recording or picture is
+    missing, choose an earlier complete save to keep the media. Recover
+    script only starts a new draft from the saved script. It can differ
+    from later scene edits. Preview the draft to make new scenes.
+    Use Open a project to restore an editable .osexplain backup.
+
+Change Windows versions
+    Back up the library and exports first. Close the app and choose
+    Uninstall before installing in the setup wizard. Leave Delete the
+    application data unchecked. To return to an older preview, remove
+    the current version first and wait for removal to finish. Running
+    the 0.95.1 silent installer over newer files leaves extra examples
+    and tools behind. See Local data.txt for the library location.
 
 Check an export
     Choose Check Video after export. If needed, open Check a video.html

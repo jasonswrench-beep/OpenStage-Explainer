@@ -6,8 +6,9 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import time
 from tempfile import TemporaryDirectory
-from zipfile import ZipFile, ZIP_DEFLATED
+from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 
 if not __debug__:
     raise SystemExit("Verification requires Python assertions. Run without -O.")
@@ -24,8 +25,16 @@ seven = shutil.which('7z') or Path(os.environ.get('ProgramFiles',r'C:\Program Fi
 resources={target.replace('/','\\'):(root/'src-tauri'/name).resolve() for name,target in cfg['bundle'].get('resources',{}).items()}
 
 def digest(item):
-    with item.open('rb') as stream:
-        return hashlib.file_digest(stream,'sha256').hexdigest()
+    # Windows can hold a new executable briefly after the bundler exits.
+    # Retry the read only. A digest mismatch must still fail immediately.
+    for delay in (0.25, 0.5, 1, 2, 4, None):
+        try:
+            with item.open('rb') as stream:
+                return hashlib.file_digest(stream,'sha256').hexdigest()
+        except PermissionError:
+            if delay is None or os.name != 'nt':
+                raise
+            time.sleep(delay)
 
 def verify(path):
     args = [seven,'l','-slt',path]
@@ -48,8 +57,19 @@ assert program.stat().st_size > 100_000_000 and source.stat().st_size > 100_000_
 assert meta['assets']['firstUse.js']==digest(root/'dist/scene/firstUse.js')
 for name,value in {'PRODUCTNAME':cfg['productName'],'VERSION':version,'BUNDLEID':cfg['identifier'],
                    'INSTALLMODE':'currentUser','MAINBINARYNAME':'openstage-explainer',
-                   'INSTALLWEBVIEW2MODE':'','ALLOWDOWNGRADES':'true'}.items():
+                   'INSTALLWEBVIEW2MODE':'','ALLOWDOWNGRADES':'false'}.items():
     assert f'!define {name} "{value}"' in script,name
+# An older installer can leave assets from the newer release behind. Check the
+# generated setup code as well as the config so a CLI update cannot silently
+# remove the unattended guard or the wizard's uninstall-first choice.
+assert cfg['bundle']['windows']['allowDowngrades'] is False
+guard=script[script.index('!if "${ALLOWDOWNGRADES}" == "false"'):script.index('!include "webview2.nsh"')]
+for token in ('${Silent}', '$PassiveMode = 1', '$UpdateMode = 1', 'nsis_tauri_utils::SemverCompare',
+              '$VersionCompareResult = -1', 'Abort'):
+    assert token in guard,token
+wizard=(target/'nsis/x64/pages/reinstall.nsh').read_text('utf8')
+assert '$(uninstallBeforeInstalling)' in wizard
+assert re.search(r'!if "\$\{ALLOWDOWNGRADES\}" == "false"\s+\$\{IfThen\} \$VersionCompareResult = -1 .*EnableWindow \$ReinstallSecondOption 0',wizard)
 assert 'WriteUninstaller "$INSTDIR\\uninstall.exe"' in script
 assert 'StrCpy $INSTDIR "$LOCALAPPDATA\\$' in script
 assert 'RequestExecutionLevel user' in script
@@ -79,10 +99,12 @@ report={'name':filename,'version':version,'signed':False,'sha256':before,'bytes'
     'releaseExeSha256':sha,'installerEntries':entries,'scope':'currentUser','appId':cfg['identifier'],
     'resources':{k:digest(v) for k,v in resources.items()},
     'requires':'Windows x64 with WebView2 already installed',
+    'downgradePolicy':'Uninstall first in the wizard. Block in-place silent, passive and update downgrades by this setup.',
     'library':r'%LOCALAPPDATA%\OpenStage\Preview 95\Library',
     'verified':'Unpacked application bytes match the release. NSIS script settings inspected.',
     'pending':['Clean install','Installed playback and export','Update','Rollback','Removal and project retention','Signing']}
-print('Verified',filename,sha,'in',len(entries),'installer members.')
+print('Verified',filename,before,'with',len(entries),'installer members.')
+print('Verified embedded Windows executable',sha)
 
 # Use an explicit file list. Never include the contents of a user's working
 # folder or an entire target directory in either distribution.
@@ -99,7 +121,11 @@ with TemporaryDirectory(prefix='Check portable ',dir=root/'review') as temp:
         for name, item in files.items():
             assert not Path(name).is_absolute() and '..' not in Path(name).parts
             package.write(item, folder+'/'+name)
-        package.writestr(folder+'/SHA256SUMS.txt',manifest)
+        # A verification rerun must not change the ZIP digest simply because
+        # the generated checksum list got the current wall-clock time.
+        stamp = package.getinfo(folder+'/OpenStage Explainer.exe').date_time
+        package.writestr(ZipInfo(folder+'/SHA256SUMS.txt', stamp), manifest,
+                         compress_type=ZIP_DEFLATED, compresslevel=4)
     with ZipFile(archive) as package:
         expected = [folder+'/'+name for name in [*files, 'SHA256SUMS.txt']]
         assert sorted(package.namelist())==sorted(expected)

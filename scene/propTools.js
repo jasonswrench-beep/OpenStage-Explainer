@@ -3,7 +3,8 @@ import {colors,reveals,editableChart,teachingPanel,headingProp,itemCount,default
 import {rangeFor,clamp,visible} from './intervals.js';
 import {design} from './design.js';
 import {turnAt} from './speech.js';
-import {stageFrame,theatre} from './blocking.js';
+import {stageFrame} from './blocking.js';
+import {durations,exitOf,durationOf,layers,layerOf,holdTime,moving,changeEffect} from './propMotion.js';
 import {normalized} from './marks.js';
 export function floorPoint(canvas,event,c,i,local,still){
  const point=normalized(canvas,event.clientX,event.clientY);if(!point)return;
@@ -21,8 +22,10 @@ export function placement(api,get){
  cv.addEventListener('pointerdown',e=>{
   const {c,item,i}=get();if(!item||(item.panel&&item.panel!=='Stage')||e.button!==0||drag)return;
   api.pause();
-  const local=api.local(),still=api.project().motion==='still'||local<1;
+  let local=api.local();
+  const still=api.project().motion==='still'||local<1;
   if(!visible(c,item.id,local))return;
+  if(!still&&moving(c,item,local)){local=holdTime(c,item);api.seek(local)}
   const pos=floorPoint(cv,e,c,i,local,still);if(!pos)return;
   drag={c,item,i,local,still,ref:pos,point:[item.x,item.z],ptr:e.pointerId};
   cv.setPointerCapture(e.pointerId);e.preventDefault()
@@ -42,9 +45,41 @@ export function placement(api,get){
 }
 export function propTools(pane,item,api,node,button,select,timing,browse,remove){
  const change=(k,v)=>api.edit(()=>item[k]=v);
+ const card=api.project().cards.find(c=>c.blocking?.props?.includes(item));
+ const group=()=>{const div=node('div');div.className='propControls';pane.append(div);return div};
  if(teachingPanel(item.kind))pane.append(select('Display',['Stage','Left','Right'],item.panel||'Stage',v=>change('panel',v)));
- if(item.panel&&item.panel!=='Stage')pane.append(node('p','Large panel on the '+item.panel.toLowerCase()+'. Choose Stage to move it freely.'));
- else pane.append(node('p','Drag on the stage to move this prop. The grid snaps it to a stage position.'));
+ if(item.panel&&item.panel!=='Stage')pane.append(node('p','This panel stays in front. Choose Stage to move it freely.'));
+ else{
+  pane.append(select('Layer',layers,layerOf(item),v=>api.edit(()=>{
+   item.front=v===layers[2];if(v===layers[1])item.behind=true;else delete item.behind
+  })));
+  const pair=group();
+  for(const [key,title,min,max] of [['x','Across %',0,100],['z','Depth %',0,100],['size','Size %',item.mediaId?10:50,item.mediaId?250:145],['lift','Lift %',0,100]]){
+   const l=node('label',title),f=node('input');f.type='number';f.min=String(min);f.max=String(max);f.value=String(item[key]??0);
+   f.onchange=()=>{if(!Number.isFinite(f.valueAsNumber)){f.value=String(item[key]??0);return}change(key,clamp(Math.round(f.valueAsNumber),min,max))};
+   l.append(f);pair.append(l)
+  }
+  pane.append(node('p','Drag to position. Depth runs from 0% far away to 100% near you. Lift raises the prop without changing its depth.'))
+ }
+ const moves=group();
+ for(const [edge,title,word] of [['reveal','Entrance','From'],['exit','Exit','To']]){
+  const effects=['None','Fade','Rise','Pop',word+' left',word+' right',word+' above',word+' below'];
+  const current=edge==='reveal'?item.reveal:exitOf(item);
+  moves.append(select(title,effects,effects[reveals.indexOf(current)],v=>api.edit(()=>changeEffect(item,edge,reveals[effects.indexOf(v)]))))
+ }
+ const timeLabels=durations.map(n=>n/1000+' s');
+ if(item.reveal!=='Still'||exitOf(item)!=='Still'){
+  pane.append(select('Time per move',timeLabels,timeLabels[durations.indexOf(durationOf(item))],v=>api.edit(()=>{
+   item.travelMs=durations[timeLabels.indexOf(v)];delete item.trim
+  })));
+  if(api.project().motion==='still')pane.append(node('p','Reduced motion is on. Props stay in position during their visible time.'))
+ }
+ group().append(button('Show prop',()=>api.seek(holdTime(card,item))),button('Set timing',()=>timing(item.id)),
+  button('Replay scene',()=>document.getElementById('replayScene').click()),button('More props',browse));
+ if(item.mediaId){
+  const label=node('label','Prop name'),field=node('input');field.maxLength=48;field.value=item.text;
+  field.onchange=()=>change('text',field.value.trim()||'Image');label.append(field);pane.append(label)
+ }else pane.append(select('Color',Object.keys(colors),item.color,v=>change('color',v)));
  if(headingProp(item.kind)){
   const label=node('label','Sign or heading'),field=node('input');
   field.maxLength=48;field.value=item.text;field.placeholder='Optional text';
@@ -67,26 +102,7 @@ export function propTools(pane,item,api,node,button,select,timing,browse,remove)
   pane.append(node('strong',chart?'Labels and values':item.kind==='Comparison board'?'Comparison labels':'Items'),fields,
    button(item.revealItems?'Show all at once':'Reveal one at a time',()=>change('revealItems',!item.revealItems)))
  }
- const pair=node('div');pair.className='propPair';
- for(const [key,title,min,max] of [['x','Across %',0,100],['z','Depth %',0,100],['size','Size %',50,145]]){
-  const l=node('label',title),f=node('input');f.type='number';f.min=String(min);f.max=String(max);f.value=String(item[key]);
-  f.onchange=()=>{if(!Number.isFinite(f.valueAsNumber)){f.value=String(item[key]);return}change(key,clamp(Math.round(f.valueAsNumber),min,max))};l.append(f);pair.append(l)
- }
- if(!item.panel||item.panel==='Stage'){
-  const available=theatre.map((_,i)=>[[20,50,80][i%3],[12,52,88][Math.floor(i/3)]]);
-  const there=available.findIndex(([x,z])=>x===item.x&&z===item.z);
-  pane.append(select('Stage position',['Custom position',...theatre],theatre[there]||'Custom position',v=>{
-   const point=available[theatre.indexOf(v)];
-   if(point)api.edit(()=>{[item.x,item.z]=point;item.front=false});
-  }),pair);
- }
- pane.append(select('Color',Object.keys(colors),item.color,v=>change('color',v)),
-  select('Appearance',reveals,item.reveal,v=>change('reveal',v)),
-  button(item.front?'Use stage depth':'Keep in front',()=>change('front',!item.front)),
-  button('Set timing',()=>timing(item.id)),button('Show prop',()=>{
-   const [a,b]=rangeFor(api.project().cards[getIndex()],item.id);api.seek((a+b)/2)
-  }),button('More props',browse),button('Remove prop',remove));
- function getIndex(){return api.project().cards.findIndex(c=>c.blocking?.props?.includes(item))}
+ pane.append(button('Remove prop',remove))
 }
 export function tripTools(panel,card,k,api,names,node,button,select,defaults){
  const trip=card.blocking?.[k+'Trip'],key=k+'Trip',stay='Stay in place';

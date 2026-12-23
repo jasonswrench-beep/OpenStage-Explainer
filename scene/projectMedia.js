@@ -1,5 +1,6 @@
 import {artwork,mediaLimit,pictureName,removeMedia,usedMedia} from './media.js';
 import {brandDefaults,brandIssues} from './brand.js';
+import {importBackground,imageFor,validateBackgrounds} from './backgroundAssets.js';
 
 const id=k=>document.getElementById(k);
 const button=(text,fn)=>{const b=document.createElement('button');b.textContent=text;b.onclick=fn;return b};
@@ -12,17 +13,28 @@ export function mediaPanel(api){
   id('mediaCount').textContent=items.length+' of '+mediaLimit+' saved';
   for(const item of items){
    const card=document.createElement('article'),image=document.createElement('img'),body=document.createElement('div'),name=document.createElement('strong'),usage=document.createElement('small'),credit=document.createElement('input'),description=document.createElement('input');
-   image.src=item.data;image.alt='';name.textContent=item.name;usage.textContent=usedMedia(p,item.id)+' scene'+(usedMedia(p,item.id)===1?'':'s');
+   image.src=item.data;image.alt='';name.textContent=item.name;
+   const count=usedMedia(p,item.id);
+   usage.textContent=count+' use'+(count===1?'':'s')+(item.originalId?' · Original saved':'');
    credit.placeholder='Credit (optional)';credit.value=item.credit||'';credit.maxLength=80;
    description.placeholder='Visual description for accessibility';description.value=item.description||'';description.maxLength=160;
    credit.onchange=()=>{item.credit=credit.value.trim();api.changed()};
    description.onchange=()=>{item.description=description.value.trim()||undefined;api.changed()};
    const use=button('Use in scene',()=>api.apply(item));
+   const prop=button('Use as prop',async()=>{
+    try{
+     await api.ready(item.data);
+     if(api.project()!==p||!dialog.open)return;
+     api.addMediaProp(item);
+     dialog.close()
+    }catch(e){notice.textContent=e.message}
+   });
    const remove=button('Remove',()=>{
-    if(!removeMedia(p,item.id)){notice.textContent='Remove this artwork from its scenes first.';return}
+    if(usedMedia(p,item.id)){notice.textContent='Remove this artwork from its scenes, saved setups or logo first.';return}
+    api.remember();removeMedia(p,item.id);
     api.changed();render();notice.textContent='Artwork removed from this project.'
    });
-   body.className='media-body';body.append(name,credit,description,usage);card.append(image,body,use,remove);list.append(card)
+   body.className='media-body';body.append(name,credit,description,usage);card.append(image,body,prop,use,remove);list.append(card)
   }
   if(!items.length)list.textContent='No imported artwork in this project.'
  }
@@ -35,14 +47,23 @@ export function mediaPanel(api){
    const p=api.project();
    if((p.media?.length||0)>=mediaLimit)throw Error('Remove unused artwork before importing another item.');
    notice.textContent='Preparing '+picked.name+'…';
-   const data=await artwork(picked);await api.ready(data);
+   const original=picked.type==='image/png'||/\.png$/i.test(picked.name)?await importBackground(picked):undefined;
+   const data=await artwork(picked,original&&imageFor(original.id));await api.ready(data);
+   if(api.project()!==p||!dialog.open)return;
    if((p.media||[]).reduce((n,x)=>n+x.data.length,0)+data.length>3_000_000)throw Error('This project has reached its 3 MB artwork limit.');
-   const duplicate=p.media?.find(x=>x.data===data);
+   const duplicate=p.media?.find(x=>original?x.originalId===original.id:x.data===data);
    if(duplicate){notice.textContent='That artwork is already saved as '+duplicate.name+'.';return}
    const item={id:crypto.randomUUID().replaceAll('-','').slice(0,16),name:pictureName(picked.name),data,credit:''};
-   const media=[...(p.media??[]),item];
-   api.checkSize({...p,media});
-   api.remember();p.media=media;api.changed();await render();notice.textContent=item.name+' added.'
+   const media=[...(p.media??[]),item],next={...p,media};
+   if(original){
+    item.originalId=original.id;
+    if(p.backgrounds?.some(b=>b.id===original.id))item.sharedBackground=true;
+    else next.backgrounds=[...p.backgrounds??[],original];
+    validateBackgrounds(next)
+   }
+   api.checkSize(next);
+   api.remember();p.media=media;if(original)p.backgrounds=next.backgrounds;
+   api.changed();await render();notice.textContent=item.name+' added. Choose Use as prop to place it with the characters.'
   }catch(e){notice.textContent=e instanceof Error?e.message:String(e)}
  };
 }

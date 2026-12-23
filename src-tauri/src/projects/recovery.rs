@@ -16,7 +16,7 @@ fn status(
             .iter()
             .any(|c| c["take"].as_str().unwrap_or("").is_empty())
     {
-        return if data["draft"].as_str().is_some_and(|t| !t.trim().is_empty()) {
+        return if has_script(data) {
             ("draft", vec![])
         } else {
             ("missing", vec!["Script and narration".into()])
@@ -64,21 +64,97 @@ fn status(
     )
 }
 
-fn list(dir: &Path) -> Vec<Value> {
-    let mut cache = HashMap::new();
-    versions(dir)
-        .iter()
-        .filter_map(|path| {
-            let p = unpack(path)?;
-            let when = path.file_stem()?.to_str()?;
-            let (state, missing) = status(dir, &p, &mut cache);
-            Some(json!({"version":when,"when":when,"title":p["title"],
-            "scenes":p["cards"].as_array()?.len(),"state":state,"missing":missing}))
-        })
-        .collect()
+// A file may have changed since the home screen was populated. Verify it
+// before the editor switches projects or attempts to generate any narration.
+pub(super) fn open_saved(dir: &Path, previous: bool) -> Result<Value, String> {
+    let p = versions(dir)
+        .get(usize::from(previous))
+        .and_then(|path| unpack(path))
+        .ok_or("This saved version is unreadable.")?;
+    if p["cards"].as_array().is_some_and(|cards| !cards.is_empty())
+        && status(dir, &p, &mut HashMap::new()).0 != "ready"
+    {
+        return Err("The saved lesson is incomplete.".into());
+    }
+    Ok(p)
 }
 
-fn recover(dir: &Path, version: &str, new_dir: &Path, new_project: &str) -> Result<Value, String> {
+fn has_script(data: &Value) -> bool {
+    data["draft"]
+        .as_str()
+        .is_some_and(|text| !text.trim().is_empty())
+}
+
+// Compare adjacent playable saves only. Never attribute a change to a
+// particular save if an unreadable checkpoint sits between the two.
+fn scene_change(before: &Value, after: &Value) -> Option<Value> {
+    let old = before["cards"].as_array()?;
+    let new = after["cards"].as_array()?;
+    if old.len() != new.len() {
+        return Some(json!({"from":old.len(),"to":new.len()}));
+    }
+    let changed: Vec<_> = old
+        .iter()
+        .zip(new)
+        .enumerate()
+        .filter(|(_, (a, b))| a != b)
+        .collect();
+    if changed.is_empty() {
+        return None;
+    }
+    if changed.len() > 1 {
+        return Some(json!({"count":changed.len()}));
+    }
+    let (index, (a, b)) = changed[0];
+    let mut fields = Vec::new();
+    if a["text"] != b["text"] {
+        fields.push("words");
+    } else if a["take"] != b["take"] {
+        fields.push("narration");
+    }
+    if a["background"] != b["background"] {
+        fields.push("background");
+    }
+    Some(json!({"scene":index+1,"fields":fields}))
+}
+
+fn list(dir: &Path) -> Vec<Value> {
+    let mut cache = HashMap::new();
+    let mut previous = None;
+    let mut rows = Vec::new();
+    for path in versions(dir).into_iter().rev() {
+        let Some(when) = path.file_stem().and_then(|s| s.to_str()) else {
+            continue;
+        };
+        let Some(p) = unpack(&path) else {
+            previous = None;
+            rows.push(json!({"version":when,"when":when,"state":"unreadable","missing":[]}));
+            continue;
+        };
+        let (state, missing) = status(dir, &p, &mut cache);
+        let change = if state == "ready" {
+            previous.as_ref().and_then(|old| scene_change(old, &p))
+        } else {
+            None
+        };
+        rows.push(json!({
+            "version":when,"when":when,"title":p["title"],"revision":p["revision"],
+            "scenes":p["cards"].as_array().unwrap().len(),"state":state,"missing":missing,
+            "hasScript":has_script(&p),"change":change
+        }));
+        previous = (state == "ready").then_some(p);
+    }
+    rows.reverse();
+    rows
+}
+
+fn recover(
+    dir: &Path,
+    version: &str,
+    new_dir: &Path,
+    new_project: &str,
+    script_only: bool,
+) -> Result<Value, String> {
     if !id(new_project, 32) || new_dir.exists() {
         return Err("Choose a new recovery destination.".into());
     }
@@ -89,7 +165,10 @@ fn recover(dir: &Path, version: &str, new_dir: &Path, new_project: &str) -> Resu
         .and_then(|f| unpack(f))
         .ok_or("This saved version is unavailable.")?;
     let (state, missing) = status(dir, &p, &mut HashMap::new());
-    if !missing.is_empty() {
+    if script_only && !has_script(&p) {
+        return Err("This version has no saved script.".into());
+    }
+    if !script_only && !missing.is_empty() {
         return Err(format!("Missing media: {}", missing.join(", ")));
     }
     let title = p["title"]
@@ -101,22 +180,24 @@ fn recover(dir: &Path, version: &str, new_dir: &Path, new_project: &str) -> Resu
         .collect::<String>();
     p["title"] = json!(format!("{title} (Recovered)"));
     p["id"] = json!(new_project);
-    if state == "ready" {
+    if state == "ready" && !script_only {
         let bytes = portable_bytes(dir, &p)?;
         return import(new_dir, new_project, &bytes);
     }
-    p["cards"] = json!([]);
-    p["assets"] = json!({});
-    p["captions"] = json!([]);
-    p.as_object_mut()
-        .ok_or("Invalid project")?
-        .remove("backgrounds");
-    p.as_object_mut()
-        .ok_or("Invalid project")?
-        .remove("soundtrack");
+    // A script copy starts with clean lesson defaults. References to missing
+    // recordings, pictures, templates or music must never follow it.
+    let draft = json!({
+        "version":1, "id":new_project, "title":p["title"], "draft":p["draft"],
+        "source":"", "columns":p["columns"].as_bool().unwrap_or(false),
+        "style":"Paper", "characterStyle":"modern", "revision":1,
+        "cards":[], "assets":{}, "captions":[], "notes":[]
+    });
     fs::create_dir(new_dir).map_err(|e| e.to_string())?;
-    checkpoint(new_dir, &p)?;
-    Ok(p)
+    if let Err(error) = checkpoint(new_dir, &draft) {
+        let _ = fs::remove_dir_all(new_dir);
+        return Err(error);
+    }
+    Ok(draft)
 }
 
 #[tauri::command]
@@ -133,11 +214,18 @@ pub async fn recover_checkpoint(
     project: String,
     version: String,
     new_project: String,
+    script_only: Option<bool>,
 ) -> Result<Value, String> {
     let original = folder(&app, &project)?;
     let target = folder(&app, &new_project)?;
     tauri::async_runtime::spawn_blocking(move || {
-        recover(&original, &version, &target, &new_project)
+        recover(
+            &original,
+            &version,
+            &target,
+            &new_project,
+            script_only.unwrap_or(false),
+        )
     })
     .await
     .map_err(|e| e.to_string())?
@@ -146,6 +234,71 @@ pub async fn recover_checkpoint(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn damaged_saves_stay_visible_and_never_replace_the_original() {
+        let base = std::env::temp_dir().join(format!("os-history-{}", number()));
+        let id = "a".repeat(32);
+        let dir = base.join(&id);
+        let p =
+            json!({"version":1,"id":id,"title":"Library","source":"","draft":"First","cards":[]});
+        checkpoint(&dir, &p).unwrap();
+        let old = versions(&dir)[0].clone();
+        checkpoint(&dir, &p).unwrap();
+        let latest = versions(&dir)[0].clone();
+        fs::write(&latest, b"interrupted").unwrap();
+        let recent = recent_in(&base).unwrap();
+        assert_eq!(recent.len(), 1);
+        assert_eq!(recent[0]["recovered"], true);
+        assert_eq!(recent[0]["title"], "Library");
+        assert!(open_saved(&dir, false).is_err());
+        assert_eq!(open_saved(&dir, true).unwrap(), p);
+        let rows = list(&dir);
+        assert_eq!(rows[0]["state"], "unreadable");
+        assert_eq!(rows[1]["state"], "draft");
+        let new_id = "b".repeat(32);
+        let restore = |index: usize| {
+            recover(
+                &dir,
+                rows[index]["version"].as_str().unwrap(),
+                &base.join(&new_id),
+                &new_id,
+                true,
+            )
+        };
+        assert!(restore(0).is_err());
+        assert_eq!(restore(1).unwrap()["draft"], "First");
+        assert_eq!(fs::read(&latest).unwrap(), b"interrupted");
+        assert_eq!(unpack(&old).unwrap(), p);
+        // An otherwise valid save with a different identity cannot stand in for this one.
+        fs::copy(&versions(&base.join(&new_id))[0], &old).unwrap();
+        let recent = recent_in(&base).unwrap();
+        let row = recent.iter().find(|v| v["id"] == id).unwrap();
+        assert_eq!(row["unreadable"], true);
+        assert!(list(&dir).iter().all(|v| v["state"] == "unreadable"));
+        fs::remove_dir_all(base).unwrap();
+    }
+
+    #[test]
+    fn distinguishes_scene_changes_from_a_rename() {
+        let before = json!({"cards":[{"text":"Start"},{"text":"Update","background":{"id":"a"}}]});
+        let mut after = before.clone();
+        after["title"] = json!("Revised");
+        assert!(scene_change(&before, &after).is_none());
+        after["cards"][1]["text"] = json!("Reminder");
+        assert_eq!(
+            scene_change(&before, &after).unwrap(),
+            json!({"scene":2,"fields":["words"]})
+        );
+        let mut office = after.clone();
+        office["cards"][1]["background"]["id"] = json!("b");
+        assert_eq!(
+            scene_change(&after, &office).unwrap(),
+            json!({"scene":2,"fields":["background"]})
+        );
+        office["cards"][0]["text"] = json!("New");
+        assert_eq!(scene_change(&before, &office).unwrap(), json!({"count":2}));
+    }
+
     #[test]
     fn recovery_is_independent_and_verifies_all_audio() {
         let base = std::env::temp_dir().join(format!("os-restore-{}", number()));
@@ -171,16 +324,26 @@ mod tests {
         assert_eq!(rows[0]["state"], "ready");
         assert!(editable_version(&dir, "project", 5).is_ok());
         assert!(editable_version(&dir, "project", 6).is_err());
-        assert!(recover(&dir, "../escape", &new, &new_id).is_err());
-        let copy = recover(&dir, version, &new, &new_id).unwrap();
+        assert!(recover(&dir, "../escape", &new, &new_id, false).is_err());
+        let copy = recover(&dir, version, &new, &new_id, false).unwrap();
         assert_eq!(copy["id"], new_id);
         assert_eq!(copy["cards"], p["cards"]);
         assert_eq!(copy["title"], "Listen (Recovered)");
-        assert!(recover(&dir, version, &new, &new_id).is_err());
+        assert!(recover(&dir, version, &new, &new_id, false).is_err());
         assert_eq!(unpack(&versions(&dir)[0]).unwrap(), p);
         fs::write(dir.join(format!("takes/{music}.wav")), b"corrupt").unwrap();
         assert_eq!(list(&dir)[0]["missing"], json!(["Background music"]));
-        assert!(recover(&dir, version, &base.join("damaged"), &new_id).is_err());
+        assert!(open_saved(&dir, false).is_err());
+        let damaged = base.join("damaged");
+        assert!(recover(&dir, version, &damaged, &new_id, false).is_err());
+        assert!(!damaged.exists());
+        assert_eq!(list(&dir)[0]["hasScript"], true);
+        let draft = recover(&dir, version, &damaged, &new_id, true).unwrap();
+        assert_eq!(draft["draft"], "hello");
+        assert_eq!(list(&damaged)[0]["state"], "draft");
+        assert_eq!(draft["cards"], json!([]));
+        assert!(!damaged.join("takes").exists());
+        assert_eq!(unpack(&versions(&dir)[0]).unwrap(), p);
         assert_eq!(list(&new)[0]["state"], "ready");
         assert!(portable_bytes(&new, &copy).is_ok());
         fs::remove_dir_all(base).unwrap();
@@ -199,6 +362,7 @@ mod tests {
             rows[0]["version"].as_str().unwrap(),
             &base.join("new"),
             &"1".repeat(32),
+            true,
         )
         .unwrap();
         assert_eq!(copy["draft"], "updated draft");

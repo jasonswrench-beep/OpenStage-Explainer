@@ -21,16 +21,17 @@ const MAX_TAKE_BYTES: usize = 44 + 600 * 44_100 * 2;
 
 fn valid_take_header(wave: &[u8], size: usize) -> bool {
     if !(44..=MAX_TAKE_BYTES).contains(&size)
-        || wave.len() < 44 || &wave[..4] != b"RIFF" || &wave[8..12] != b"WAVE"
+        || wave.len() < 44
+        || &wave[..4] != b"RIFF"
+        || &wave[8..12] != b"WAVE"
     {
         return false;
     }
     if size <= 32_000_000 {
         return true;
     }
-    let u32_at = |offset: usize| {
-        u32::from_le_bytes(wave[offset..offset + 4].try_into().unwrap()) as usize
-    };
+    let u32_at =
+        |offset: usize| u32::from_le_bytes(wave[offset..offset + 4].try_into().unwrap()) as usize;
     size % 2 == 0
         && u32_at(4) == size - 8
         && &wave[12..16] == b"fmt "
@@ -70,12 +71,24 @@ fn versions(dir: &Path) -> Vec<PathBuf> {
     v
 }
 fn unpack(p: &Path) -> Option<Value> {
+    // A save contains the JSON payload as an escaped string. Even if every
+    // byte needs escaping it must fit within this bound.
+    if fs::metadata(p).ok()?.len() > 24_001_024 {
+        return None;
+    }
     let envelope: Value = serde_json::from_slice(&fs::read(p).ok()?).ok()?;
     let body = envelope.get("payload")?.as_str()?;
-    if format!("{:x}", Sha256::digest(body.as_bytes())) != envelope.get("sha256")?.as_str()? {
+    if body.len() > 4_000_000
+        || format!("{:x}", Sha256::digest(body.as_bytes())) != envelope.get("sha256")?.as_str()?
+    {
         return None;
     }
     let data: Value = serde_json::from_str(body).ok()?;
+    // Do not offer a checkpoint copied into another project's directory.
+    let key = p.parent()?.file_name()?.to_str()?;
+    if id(key, 32) && data["id"] != key {
+        return None;
+    }
     (data["version"] == 1 && data["cards"].is_array() && data["source"].is_string()).then_some(data)
 }
 fn checkpoint(dir: &Path, data: &Value) -> Result<(), String> {
@@ -115,33 +128,56 @@ pub fn save_project(app: AppHandle, data: Value) -> Result<(), String> {
     let dir = folder(&app, data["id"].as_str().unwrap_or(""))?;
     checkpoint(&dir, &data)
 }
-#[tauri::command]
-pub fn recent(app: AppHandle) -> Result<Vec<Value>, String> {
+fn recent_in(projects: &Path) -> Result<Vec<Value>, String> {
     let mut items = vec![];
-    if let Ok(entries) = fs::read_dir(root(&app)?.join("projects")) {
-        for entry in entries.flatten() {
-            let key = entry.file_name().to_string_lossy().into_owned();
-            if !id(&key, 32) {
-                continue;
-            }
-            for (i, path) in versions(&entry.path()).iter().enumerate() {
-                if let Some(p) = unpack(path) {
-                    items.push(serde_json::json!({"id":key,"title":p["title"],"when":path.file_stem().unwrap().to_string_lossy(),"recovered":i>0}));
-                    break;
-                }
-            }
+    let entries = match fs::read_dir(projects) {
+        Ok(entries) => entries,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(items),
+        Err(e) => return Err(format!("Could not read the project library. {e}")),
+    };
+    for entry in entries.flatten() {
+        let key = entry.file_name().to_string_lossy().into_owned();
+        if !id(&key, 32) {
+            continue;
         }
+        let paths = versions(&entry.path());
+        let Some(latest) = paths.first() else {
+            continue;
+        };
+        let saved = paths.iter().enumerate().find_map(|(i, path)| {
+            let p = unpack(path)?;
+            let cards = p["cards"].as_array()?;
+            Some(serde_json::json!({
+                "id":key, "title":p["title"], "when":path.file_stem()?.to_str()?,
+                "recovered":i>0, "scenes":cards.len(),
+                "draft":cards.is_empty() || cards.iter().any(|c| c["take"].as_str().unwrap_or("").is_empty())
+            }))
+        });
+        items.push(saved.unwrap_or_else(|| serde_json::json!({
+            "id":key, "title":"Unreadable project", "when":latest.file_stem().unwrap().to_string_lossy(),
+            "recovered":true, "unreadable":true
+        })));
     }
     items.sort_by(|a, b| b["when"].as_str().cmp(&a["when"].as_str()));
     Ok(items)
 }
 #[tauri::command]
-pub fn load_project(app: AppHandle, project: String, previous: bool) -> Result<Value, String> {
-    versions(&folder(&app, &project)?)
-        .iter()
-        .filter_map(|p| unpack(p))
-        .nth(previous as usize)
-        .ok_or_else(|| "No earlier complete copy is available.".into())
+pub async fn recent(app: AppHandle) -> Result<Vec<Value>, String> {
+    let projects = root(&app)?.join("projects");
+    tauri::async_runtime::spawn_blocking(move || recent_in(&projects))
+        .await
+        .map_err(|e| e.to_string())?
+}
+#[tauri::command]
+pub async fn load_project(
+    app: AppHandle,
+    project: String,
+    previous: bool,
+) -> Result<Value, String> {
+    let dir = folder(&app, &project)?;
+    tauri::async_runtime::spawn_blocking(move || recovery::open_saved(&dir, previous))
+        .await
+        .map_err(|e| e.to_string())?
 }
 #[tauri::command]
 pub fn put_take(app: AppHandle, request: Request<'_>) -> Result<String, String> {
@@ -181,8 +217,7 @@ fn read_audio(dir: &Path, digest: &str) -> Result<Vec<u8>, String> {
         return Err("Invalid recording size.".into());
     }
     let b = fs::read(p).map_err(|e| e.to_string())?;
-    if !valid_take_header(&b, b.len()) || format!("{:x}", Sha256::digest(&b)) != digest
-    {
+    if !valid_take_header(&b, b.len()) || format!("{:x}", Sha256::digest(&b)) != digest {
         return Err("The recording changed on disk.".into());
     }
     Ok(b)
@@ -198,7 +233,13 @@ mod tests {
         header[20..24].copy_from_slice(&[1, 0, 1, 0]);
         header[32..36].copy_from_slice(&[2, 0, 16, 0]);
         header[36..40].copy_from_slice(b"data");
-        for (offset, n) in [(4, MAX_TAKE_BYTES - 8), (16, 16), (24, 44100), (28, 88200), (40, MAX_TAKE_BYTES - 44)] {
+        for (offset, n) in [
+            (4, MAX_TAKE_BYTES - 8),
+            (16, 16),
+            (24, 44100),
+            (28, 88200),
+            (40, MAX_TAKE_BYTES - 44),
+        ] {
             header[offset..offset + 4].copy_from_slice(&(n as u32).to_le_bytes());
         }
         assert_eq!(MAX_TAKE_BYTES, 52_920_044);

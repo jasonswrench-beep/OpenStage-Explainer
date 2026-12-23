@@ -1,6 +1,7 @@
 import {design} from './design.js';
 import {eligible} from './blocking.js';
 import {itemCount,teachingPanel} from './props.js';
+import {setRange} from './propMotion.js';
 import {rangeFor,span,clamp} from './intervals.js';
 import {displayName} from './look.js';
 
@@ -31,8 +32,8 @@ export function applyStageAction(card,index,kind,role,target,at){
  if(!prop)throw Error('Choose a prop in this scene.');
  if(kind==='reveal'){prop.revealItems=true;return}
  const start=clamp(Math.round(at),0,Math.max(0,span(card)-34));
- (card.intervals??={})[target]=[start,null];
- if(prop.reveal==='Still')prop.reveal='Fade';
+ setRange(card,target,[start,null]);
+ if(prop.reveal==='Still'&&prop.exit===undefined)prop.reveal='Fade';
 }
 
 export function stageActionPanel(api){

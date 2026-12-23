@@ -11,8 +11,16 @@ scripts, voice recordings, pictures, names typed for speakers, timing and
 lesson notes. WebView2 also stores local preferences in its own profile.
 The library is separate from the setup directory. Removing the app is
 designed to leave this library and your exported work in place.
-Versions 0.95.0, 0.95.1 and 0.95.2 share the Preview 95 library. Use
+Versions 0.95.0 through 0.95.5 share the Preview 95 library. Use
 a disposable test profile and separate backups for rollback tests.
+
+Recovery keeps up to five verified project saves per lesson. Damaged
+saves can still appear in the list. Recovering a version creates a
+separate local project. Recovery is not an external backup. Before
+removing or changing versions, close the editor and copy the library
+and exports to a separate location. Keep Delete the application data
+unchecked when uninstalling. Let removal finish before installing an
+older version. Never install 0.95.1 silently over a newer preview.
 
 The local Windows speech engine reads the script for narration. If you
 choose an available OpenStage Avatar voice, that separate local runtime
@@ -25,6 +33,12 @@ browser. Save report writes a local file with measurements. It omits
 filenames, transcript text and recordings.
 
 What travels with a file
+
+The built-in prop library works offline. Favorites and recent choices
+stay in the local profile. Saved projects include the selected artwork.
+When you use a PNG as a prop, the project can retain the entire
+original file, including embedded metadata and transparent areas.
+Review the file before importing it. Recovery copies may keep it too.
 
 Save Project makes an editable .osexplain copy with lesson material and
 embedded media. A lesson ZIP can include that source file if you select

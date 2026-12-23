@@ -1,9 +1,10 @@
 import {propRange} from './backdrop.js';
 import {setThemes} from './styledSets.js';
 import {span,rangeFor,clamp} from './intervals.js';
+import {exitOf,validPropMotion,motionRange} from './propMotion.js';
+export {reveals,propMotion} from './propMotion.js';
 export const props=['Whiteboard','Bar chart','Line chart','Checklist','Notice board','Signpost','Lectern','Microphone stand','Floor lamp','Planter','Bookshelf','Bench','Armchair','Side table','Clock stand','Globe','Safety cone','Waste bin','Process board','Comparison board','Demo workbench','Observation tray','Team table','Notebook'];
 export const colors={Ocean:'#246784',Pine:'#126658',Clay:'#bc553b',Berry:'#973e63',Slate:'#394865',Ochre:'#b56c10'};
-export const reveals=['Still','Fade','Rise','Pop'];
 export const editableChart=k=>k==='Bar chart'||k==='Line chart';
 export const teachingPanel=k=>['Whiteboard','Bar chart','Line chart','Checklist','Notice board','Process board','Comparison board'].includes(k);
 export const headingProp=k=>teachingPanel(k)||['Signpost','Lectern','Demo workbench','Observation tray','Team table','Notebook'].includes(k);
@@ -16,39 +17,75 @@ export function validContent(p){
  (p.labels===undefined||Array.isArray(p.labels)&&p.labels.length===(itemCount(p.kind)||4)&&p.labels.every(s=>typeof s==='string'&&s.length<=(editableChart(p.kind)||!itemCount(p.kind)?6:18)))&&
  (p.revealItems===undefined||typeof p.revealItems==='boolean')
 }
+const propKeys=['id','kind','x','z','size','text','color','reveal','front','values','labels','revealItems','panel',
+ 'behind','exit','travelMs','trim','lift','mediaId'];
 export function validProps(a){
- return a===undefined||Array.isArray(a)&&a.length<=6&&new Set(a.map(x=>x?.id)).size===a.length&&a.every(p=>p&&validContent(p)&&typeof p.id==='string'&&/^prop[0-5]$/.test(p.id)&&props.includes(p.kind)&&Number.isFinite(p.x)&&p.x>=0&&p.x<=100&&Number.isFinite(p.z)&&p.z>=0&&p.z<=100&&Number.isInteger(p.size)&&p.size>=50&&p.size<=145&&typeof p.text==='string'&&p.text.length<=48&&typeof p.color==='string'&&Object.hasOwn(colors,p.color)&&reveals.includes(p.reveal)&&typeof p.front==='boolean'&&Object.keys(p).every(k=>['id','kind','x','z','size','text','color','reveal','front','values','labels','revealItems','panel'].includes(k)))
+ return a===undefined||Array.isArray(a)&&a.length<=6&&new Set(a.map(x=>x?.id)).size===a.length&&a.every(p=>
+  p&&validContent(p)&&validPropMotion(p)&&typeof p.id==='string'&&/^prop[0-5]$/.test(p.id)&&
+  (p.kind==='Image'?typeof p.mediaId==='string'&&/^[a-f0-9]{16}$/.test(p.mediaId):props.includes(p.kind)&&p.mediaId===undefined)&&
+  Number.isFinite(p.x)&&p.x>=0&&p.x<=100&&Number.isFinite(p.z)&&p.z>=0&&p.z<=100&&
+  Number.isInteger(p.size)&&p.size>=(p.kind==='Image'?10:50)&&p.size<=(p.kind==='Image'?250:145)&&typeof p.text==='string'&&p.text.length<=48&&
+  typeof p.color==='string'&&Object.hasOwn(colors,p.color)&&Object.keys(p).every(k=>propKeys.includes(k)))
 }
-export function addProp(s,kind){
+export function addProp(s,kind,media){
  const items=s.props??=[];
- if(items.length>=6||!props.includes(kind))return;
+ if(items.length>=6||!(kind==='Image'?media?.id:props.includes(kind)))return;
  const id=Array.from({length:6},(_,i)=>'prop'+i).find(k=>!items.some(x=>x.id===k));
  const used=[s.host,s.guest,...(s.showDesk?[s.desk]:[])].map(n=>[20,50,80][n%3]).concat(items.map(p=>p.x));
  const x=[50,80,20,35,65,10,90].find(t=>used.every(u=>Math.abs(t-u)>=10))??50;
  const p={id,kind,x,z:22,size:kind==='Lectern'?82:100,color:'Ocean',text:'',front:false,reveal:'Still'};
+ if(kind==='Image'){p.mediaId=media.id;p.text=media.name;p.size=75}
  items.push(p);return p
 }
 export function propPosition(p,W,background){
  const {back,span}=propRange(background);
- const depth=p.z/100;
- return {k:p.id,prop:p,x:W*p.x/100,y:back+span*depth,size:(.73+.38*depth)*p.size/100*Math.min(1,W/510),order:p.front?999:back+span*depth-.1}
-}
-export function propMotion(card,p,t,still){
- const [a,b]=rangeFor(card,p.id),u=still||p.reveal==='Still'?1:clamp(Math.min(t-a,b-t)/Math.min(320,(b-a)/2),0,1);
- return {alpha:u,x:0,y:p.reveal==='Rise'?28*(1-u)**2:0,scale:p.reveal==='Pop'?1-.42*(1-u)**3+.06*Math.sin(u*Math.PI):1}
+ const depth=p.z/100,floor=back+span*depth;
+ return {k:p.id,prop:p,x:W*p.x/100,y:floor-3*(p.lift||0),size:(.73+.38*depth)*p.size/100*Math.min(1,W/510),
+  order:(p.front?1000:p.behind?-1000:0)+floor-.1}
 }
 export function splitProps(source,part,cut,second){
  if(!source.blocking?.props)return;
- part.blocking.props=source.blocking.props.filter(p=>{
-  const [a,b]=rangeFor(source,p.id),start=second?cut:0,end=second?span(source):cut;
-  if(a>=end||b<=start)return false;
-  (part.intervals??={})[p.id]=[Math.max(a-start,0),b>=end?null:b-start];return true
- }).map(p=>({...p}))
+ const start=second?cut:0,end=second?span(source):cut;
+ part.blocking.props=source.blocking.props.flatMap(p=>{
+  const [a,b]=rangeFor(source,p.id);
+  if(a>=end||b<=start){if(part.intervals)delete part.intervals[p.id];return []}
+  (part.intervals??={})[p.id]=[Math.max(a-start,0),b>=end?null:b-start];
+  const next=structuredClone(p);
+  // A split inside a move or reveal keeps the same point in its original animation.
+  if((a<start||b>end)&&(p.reveal!=='Still'||exitOf(p)!=='Still'||p.revealItems)){
+   const [from,to]=motionRange(source,p);
+   next.trim=[Math.max(a,start)-from,to-Math.min(b,end)]
+  }
+  return [next]
+ })
 }
 export function itemPhase(c,p,t,still){
  if(!p.revealItems||still)return 1;
- const [a,b]=rangeFor(c,p.id);
+ const [a,b]=motionRange(c,p);
  return clamp((t-a)/Math.max(1,(b-a)*.8),0,1)
+}
+// A transparent margin must not make an imported prop float above the floor.
+// Measure once on the decoded picture, never on every exported frame.
+const boundsCache=new WeakMap();
+export function measureProp(image){
+ if(!image)throw Error('The artwork for this prop is missing.');
+ if(boundsCache.has(image))return boundsCache.get(image);
+ const canvas=document.createElement('canvas'),w=canvas.width=image.naturalWidth,h=canvas.height=image.naturalHeight;
+ const ctx=canvas.getContext('2d');ctx.drawImage(image,0,0);
+ const data=ctx.getImageData(0,0,w,h).data;
+ let x=w,y=h,right=-1,bottom=-1;
+ // Ignore near-invisible specks left around cutouts, while drawing antialiased edges.
+ for(let j=0;j<h;j++)for(let i=0;i<w;i++)if(data[(j*w+i)*4+3]>=8){
+  x=Math.min(i,x);right=Math.max(i,right);y=Math.min(j,y);bottom=Math.max(j,bottom)
+ }
+ if(right<0)throw Error('Choose artwork with a visible object.');
+ const sw=right-x+1,sh=bottom-y+1,scale=Math.min(240/sw,230/sh);
+ const frame={image,x,y,sw,sh,width:sw*scale,height:sh*scale};
+ boundsCache.set(image,frame);return frame
+}
+export function drawImageProp(c,frame){
+ const {image,x,y,sw,sh,width,height}=frame;
+ c.drawImage(image,x,y,sw,sh,-width/2,-height,width,height)
 }
 export function drawProp(c,p,phase=1,style){
  const theme=setThemes[style];

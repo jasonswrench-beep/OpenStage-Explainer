@@ -8,6 +8,7 @@ import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
 
 const root=resolve(fileURLToPath(new URL('..',import.meta.url)));
+const preview=JSON.parse(readFileSync(join(root,'package.json'),'utf8')).version.replace(/^0\./,'');
 const build=join(root,'src-tauri/target/release');
 const program=readFileSync(join(build,'openstage-explainer.exe'));
 const test=readFileSync(join(root,process.argv[2]||'qa/OpenStage-Test.exe'));
@@ -18,6 +19,9 @@ for(const marker of ['qa_sample','qa_capture','qa-companion','--check=']){
 }
 const sha=b=>createHash('sha256').update(b).digest('hex');
 const files=readdirSync(join(root,'dist/scene')).filter(f=>/\.(js|css|jpg)$/.test(f)).sort();
+const props=readdirSync(join(root,'dist/scene/illustrations')).sort();
+assert.deepEqual(props,Array.from({length:61},(_,i)=>['png','webp'].map(ext=>String(i+1).padStart(2,'0')+'.'+ext)).flat());
+files.push(...props.map(name=>'illustrations/'+name));
 const artwork=files.filter(f=>f.endsWith('.jpg'));
 assert.equal(artwork.length,53);
 assert.ok(artwork.includes('campus.jpg') && files.includes('launch.js'));
@@ -27,7 +31,7 @@ for(const crate of readdirSync(join(build,'build')).filter(n=>n.startsWith('open
     const store=join(build,'build',crate,'out','tauri-codegen-assets');
     if(!existsSync(store))continue;
     for(const name of readdirSync(store)){
-        if(!/\.(js|css|jpg|html)$/.test(name)||processed.has(name))continue;
+        if(!/\.(js|css|jpg|html|webp|png)$/.test(name)||processed.has(name))continue;
         processed.add(name);
         const stream=readFileSync(join(store,name));
         const content=brotliDecompressSync(stream);
@@ -36,7 +40,7 @@ for(const crate of readdirSync(join(build,'build')).filter(n=>n.startsWith('open
             // Tauri rewrites HTML during compilation. Compare the actual embedded page.
             if(content.includes('id="checkExport"')&&program.includes(stream)){
                 assert.ok(test.includes(stream),'Tested a different start page');
-                for(const item of ['id="examplesFolder"','id="openChecker"','WINDOWS 95.2']){
+                for(const item of ['id="examplesFolder"','id="openChecker"','WINDOWS '+preview]){
                     assert.ok(content.includes(item),'Missing desktop control '+item);
                 }
                 pages.add(digest);
