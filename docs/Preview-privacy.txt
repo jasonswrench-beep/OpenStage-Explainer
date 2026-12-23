@@ -1,7 +1,7 @@
-OpenStage Explainer     •     Local data in the Windows preview
+OpenStage Explainer     •     Local data on Windows
 
-Use synthetic lessons during testing. Keep private student, client and
-workplace material out of this preview.
+Your lessons stay on this computer unless you share them. Follow your
+organization's rules for private student, client and workplace material.
 
 What stays on the computer
 
@@ -11,8 +11,8 @@ scripts, voice recordings, pictures, names typed for speakers, timing and
 lesson notes. WebView2 also stores local preferences in its own profile.
 The library is separate from the setup directory. Removing the app is
 designed to leave this library and your exported work in place.
-Versions 0.95.0 through 0.97.0 share the Preview 95 library. Use
-a disposable test profile and separate backups for rollback tests.
+Version 1.0.0 and previews from 0.95.0 on share this library, which
+keeps its older folder name. They also share their preferences.
 
 Recovery keeps up to five verified project saves per lesson. Damaged
 saves can still appear in the list. Recovering a version creates a
@@ -74,7 +74,6 @@ Windows normally saves exports in your Videos folder
 under OpenStage Explainer. Check the displayed location. If Windows
 redirects that folder to a sync service, the service may copy the files.
 
-Keep a backup of anything you want to retain. Use a separate test profile
-and follow your organization's retention and disposal rules for that
-profile, its library, exported files and any backups. This internal
-preview still needs a formal privacy and distribution review.
+Keep a backup of anything you want to retain. Follow your organization's
+retention and disposal rules for the library, exported files and any
+backups.

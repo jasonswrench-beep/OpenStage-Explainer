@@ -8,7 +8,7 @@ import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
 
 const root=resolve(fileURLToPath(new URL('..',import.meta.url)));
-const preview=JSON.parse(readFileSync(join(root,'package.json'),'utf8')).version.replace(/^0\./,'');
+const {version}=JSON.parse(readFileSync(join(root,'package.json'),'utf8'));
 const build=join(root,'src-tauri/target/release');
 const program=readFileSync(join(build,'openstage-explainer.exe'));
 const test=readFileSync(join(root,process.argv[2]||'qa/OpenStage-Test.exe'));
@@ -40,7 +40,7 @@ for(const crate of readdirSync(join(build,'build')).filter(n=>n.startsWith('open
             // Tauri rewrites HTML during compilation. Compare the actual embedded page.
             if(content.includes('id="checkExport"')&&program.includes(stream)){
                 assert.ok(test.includes(stream),'Tested a different start page');
-                for(const item of ['id="examplesFolder"','id="openChecker"','WINDOWS '+preview]){
+                for(const item of ['id="examplesFolder"','id="openChecker"','VERSION '+version]){
                     assert.ok(content.includes(item),'Missing desktop control '+item);
                 }
                 pages.add(digest);

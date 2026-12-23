@@ -180,7 +180,7 @@ el('run').onclick=async()=>{
  reset();
  const task=running=new AbortController(),signal=task.signal,selection=new Map(files);
  const target=el('target').value,expected=fixtures[target];
- const result={edition:'Preview 95',check:'Local MP4 decode and timing',selected:[...selection.keys()].sort(),target:target||'custom',text:{},outcome:'incomplete'};
+ const result={edition:'OpenStage Explainer',check:'Local MP4 decode and timing',selected:[...selection.keys()].sort(),target:target||'custom',text:{},outcome:'incomplete'};
  const advance=(message,fraction)=>{
   if(task!==running)return;
   put('message',message);el('meter').value=fraction

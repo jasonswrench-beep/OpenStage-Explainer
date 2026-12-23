@@ -1,9 +1,9 @@
-OpenStage Explainer for Windows     •     Preview 0.97.0
+OpenStage Explainer for Windows     •     Version 1.0.0
 Start here
 
-Extract the full Windows-0.97.0 folder. Open OpenStage Explainer.exe on
-Windows x64 with WebView2. This is an unsigned evaluation build. Use a
-test profile and synthetic material. Leave Windows protection enabled.
+Extract the full Windows-1.0.0 folder. Open OpenStage Explainer.exe on
+Windows x64 with WebView2. Leave Windows protection enabled. OpenStage
+Author works with the installed program, not with this copy.
 
 Choose Try a sample and then Preview lesson, or follow Quick start.txt.
 Keep the Kokoro folder beside the program. New scripts use Heart.

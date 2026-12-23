@@ -1,4 +1,4 @@
-# Windows preview 0.97.0
+# OpenStage Explainer 1.0.0 for Windows
 
 The two x64 packages contain the same editor, 52 locations, 61 illustrated props, 24 classic tools, four narrated projects, practice script, offline checker and license notices. The portable ZIP adds a guide and file checksums. The per-user installer checks for the WebView2 Runtime and stops with instructions if it is missing. Setup does not download a runtime.
 
@@ -8,7 +8,7 @@ Open **Quick start** on the new lesson screen for **Open examples folder** and *
 
 For narrated tests use `Examples/03-minutes.osexplain` or `Examples/10-minutes.osexplain` unchanged, then select the matching reference. Their repeated scenes test duration and caption timing. Human review is still needed for speech quality and what appears on screen.
 
-If you installed in the default location, enter `%LOCALAPPDATA%\OpenStage Explainer Preview` in File Explorer to find the guides. The portable ZIP starts without an installer and normally uses the same local library. The separate `--portable` flag is for developers who need an isolated test library alongside the executable.
+If you installed in the default location, enter `%LOCALAPPDATA%\OpenStage Explainer` in File Explorer to find the guides. The portable ZIP starts without an installer and normally uses the same local library. The separate `--portable` flag is for developers who need an isolated test library alongside the executable.
 
 ## Choose a narrator
 
@@ -72,7 +72,7 @@ Author starts `openstage-explainer.exe --author <session folder>` and waits for 
 - An edited lesson keeps its scene ids, so Author can move questions and chapters with their scenes.
 - The lesson is also saved in this library. If the same project has changed here since, the copy from Author opens as a separate project and neither is overwritten.
 - The installer records its folder under `HKCU\Software\OpenStage\Explainer` (`Explainer Trial` for a build with another product name) and the uninstaller removes it. A portable copy is not registered, so Author does not find it.
-- Author starts a signed release only. An unsigned preview works with an Author trial built for that exact file: `python tools/build_installer.py --trial --explainer-exe <file>` in the Author repository.
+- Author starts a signed release only. An unsigned build under another product name works with an Author trial built for that exact file: `python tools/build_installer.py --trial --explainer-exe <file>` in the Author repository.
 - `src-tauri/author-bridge.json` is stamped into the program and carries the protocol number. The exchange itself is described in Author's `docs/explainer-integration.md`. Change both programs together.
 
 ## Recovery and rollback
@@ -82,7 +82,9 @@ Author starts `openstage-explainer.exe --author <session folder>` and waits for 
 3. Before a version change, close the app. Back up both `%LOCALAPPDATA%\OpenStage\Preview 95\Library` and the export folder. Also save an editable copy of each important lesson. During removal leave **Delete the application data** unchecked.
 4. For an interactive downgrade choose **Uninstall before installing**. For an unattended rollback, run the installed version's registered uninstaller with `/S` first. Wait for its program directory, uninstall registration and shortcuts to disappear. If any remain, stop and inspect them. Then install the older package in the same account. Verify that both the library and exported files are unchanged.
 
-The 0.95.3 setup blocks in-place unattended downgrades when it detects a newer registered release. Older installers keep their own behavior. In particular, running 0.95.1 with `/S` over 0.95.2 can report success but leave the four narrated examples, laptop test and video checker behind. Reinstall the matching newer preview, uninstall it with data retained, then install 0.95.1. Do not delete an entire installation folder to fix this.
+The 0.95.3 setup blocks in-place unattended downgrades when it detects a newer registered release. Older installers keep their own behavior. In particular, running 0.95.1 with `/S` over 0.95.2 can report success but leave the four narrated examples, laptop test and video checker behind. Reinstall the matching newer version, uninstall it with data retained, then install 0.95.1. Do not delete an entire installation folder to fix this.
+
+Version 1.0.0 installs beside **OpenStage Explainer Preview** instead of replacing it. Both use the same library and preferences. See [moving from the Preview](release-notes/1.0.0.md#moving-from-openstage-explainer-preview).
 
 ## 0.95.3 Windows test results
 
@@ -106,11 +108,12 @@ Work in a fresh checkout on Windows x64 using PowerShell 7. Install the [build p
 1. Run `npm ci` then `.\scripts\build-windows.ps1`. The script runs the editor tests, native tests and two release-mode compiles. It copies the QA executable before compiling the release without the QA feature. It verifies the embedded desktop page, modules, styles and photographs and checks the release for QA hooks. Use `-Offline` when the npm modules are installed and the locked Cargo dependencies are already cached.
 2. For the integration suite, use Python 3.11 or later with NumPy, Pillow and python-docx, plus FFmpeg and ffprobe on PATH. Run `.\scripts\test-windows.ps1 -Offset 340`. The script uses disposable WebView2 profiles and the sample projects in this checkout. It starts the QA executable hidden, validates the result and keeps evidence in `review/`. Pick a fresh offset at least 100 higher for another run, or use `-VerifyOnly` to recheck existing output.
 3. To exercise the player and browser checker as well, add `-WithBrowser`. Provide Playwright for Node and Chrome. Set `CHROME_PATH` if Chrome is outside its default Program Files location. Set `WINDOWS_KIT` to an extracted Windows folder to check its packaged HTML. Otherwise the suite uses the freshly generated checker.
-4. Prepare the speech files below. Install 7-Zip and run `.\scripts\build-windows.ps1 -Package` without editing the tested code. Tauri may fetch its NSIS tools on first use. This bundles the compiled release, extracts the installer for comparison, checks the installation scope and resource filenames, creates the portable ZIP and reads every member back. Find the two unsigned packages and SHA-256 list under `release/`. This step leaves your installed software alone.
+4. Prepare the speech files below. Install 7-Zip and run `.\scripts\build-windows.ps1 -Package` without editing the tested code. Tauri may fetch its NSIS tools on first use. This bundles the compiled release, extracts the installer for comparison, checks the installation scope and resource filenames, creates the portable ZIP and reads every member back. Find the two packages and SHA-256 list under `release/`, with `unsigned` in their names. This step leaves your installed software alone.
+5. For a signed release, commit everything, tag that commit `v` and the version, and repeat steps 1 and 4 from it with `.\scripts\build-windows.ps1 -Package -Sign <OpenStage Author>\tools\sign_windows.py`. That file says which account settings it needs. The step refuses an untagged or changed checkout. It signs the editor, a copy of the voice programs that nobody has signed, the uninstaller and Setup, and checks the results. Set `OPENSTAGE_SIGN_DRY_RUN=1` to rehearse it without signing. Those packages have `rehearsal` in their names.
 
 ## Prepare the Windows voice pack
 
-For private builds use Python 3.12 or newer and the reviewed Windows x64 OpenStage Avatar v70 runtime with its original sibling `Notices.json`. The build checks the whole speech tree and license file before staging. The runtime, weights and samples stay out of Git. Start with a fresh `ready` folder. The first two commands use all 28 voices to make local samples. The third stages just ten synthesis presets, the recordings and the CPU runtime under `ready/English96`.
+Use Python 3.12 or newer and the reviewed Windows x64 OpenStage Avatar v70 runtime with its original sibling `Notices.json`. The build checks the whole speech tree and license file before staging. The runtime, weights and samples stay out of Git. Start with a fresh `ready` folder. The first two commands use all 28 voices to make local samples. The third stages just ten synthesis presets, the recordings and the CPU runtime under `ready/English96`.
 
 ```powershell
 python scripts/kokoro_pack.py "X:\path\to\Frozen\Runtime"

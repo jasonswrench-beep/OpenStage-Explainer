@@ -26,10 +26,13 @@ seven = shutil.which('7z') or Path(os.environ.get('ProgramFiles',r'C:\Program Fi
 resources={target.replace('/','\\'):(root/'src-tauri'/name).resolve() for name,target in cfg['bundle'].get('resources',{}).items()}
 base_count=len(resources)
 speech=verify_kit()
+# A signed release carries signed copies of the reviewed voice programs.
+signing=os.environ.get('OPENSTAGE_SETUP_SIGNED','')
+kit=root/'ready/Signed' if signing else STARTER
 for name in speech:
     member='Kokoro\\'+name.replace('/','\\')
     assert member not in resources
-    resources[member]=STARTER/name
+    resources[member]=kit/name
 
 def digest(item):
     # Windows can hold a new executable briefly after the bundler exits.
@@ -71,6 +74,7 @@ for name,value in {'PRODUCTNAME':cfg['productName'],'VERSION':version,'BUNDLEID'
                    'INSTALLMODE':'currentUser','MAINBINARYNAME':'openstage-explainer',
                    'INSTALLWEBVIEW2MODE':'','ALLOWDOWNGRADES':'false'}.items():
     assert f'!define {name} "{value}"' in script,name
+assert cfg['productName']=='OpenStage Explainer' # Setup then registers the released program for OpenStage Author.
 # An older installer can leave assets from the newer release behind. Check the
 # generated setup code as well as the config so a CLI update cannot silently
 # remove the unattended guard or the wizard's uninstall-first choice.
@@ -104,26 +108,27 @@ before = digest(source)
 sha, entries = verify(source)
 dest = root / 'release'
 dest.mkdir(exist_ok=True,parents=True)
-filename = 'OpenStage-Explainer-'+version+'-x64-setup.exe'
+mark = '' if signing=='yes' else '-'+(signing or 'unsigned')
+filename = 'OpenStage-Explainer-'+version+mark+'-Setup.exe'
 setup = dest / filename
 if not setup.exists() or digest(setup)!=before:
     shutil.copyfile(source,setup)
 assert digest(setup)==before
-report={'name':filename,'version':version,'signed':False,'sha256':before,'bytes':setup.stat().st_size,
+report={'name':filename,'version':version,'signed':signing=='yes','sha256':before,'bytes':setup.stat().st_size,
     'releaseExeSha256':sha,'installerEntries':entries,'scope':'currentUser','appId':cfg['identifier'],
     'resources':{k:digest(v) for k,v in resources.items()},
     'requires':'Windows x64 with WebView2 already installed',
     'downgradePolicy':'Uninstall first in the wizard. Block in-place silent, passive and update downgrades by this setup.',
     'library':r'%LOCALAPPDATA%\OpenStage\Preview 95\Library',
     'verified':'Unpacked application bytes match the release. NSIS script settings inspected.',
-    'pending':['Clean install','Installed playback and export','Update','Rollback','Removal and project retention','Signing']}
+    'pending':['Clean install','Installed playback and export','Update','Rollback','Removal and project retention']+([] if signing=='yes' else ['Signing'])}
 print('Verified',filename,before,'with',len(entries),'installer members.',flush=True)
 print('Verified embedded Windows executable',sha)
 
 # Use an explicit file list. Never include the contents of a user's working
 # folder or an entire target directory in either distribution.
 folder = 'Windows-' + version
-portable = dest / f'OpenStage-Explainer-{version}-Windows-x64.zip'
+portable = dest / f'OpenStage-Explainer-{version}{mark}-Windows-x64.zip'
 files = {'OpenStage Explainer.exe': program, 'Start here.txt': root/'docs/Portable.txt'}
 files.update({Path(name).as_posix(): path for name, path in resources.items()})
 hashes = {name:digest(path) for name,path in files.items()}
@@ -153,7 +158,7 @@ with TemporaryDirectory(prefix='Check portable ',dir=root/'review') as temp:
 report['portable'] = {'name':portable.name,'bytes':portable.stat().st_size,
                       'sha256':portable_sha,'members':hashes}
 (root/'review/installer.json').write_text(json.dumps(report,indent=2)+'\n',encoding='utf8')
-(dest/f'OpenStage-Windows-{version}-SHA256SUMS.txt').write_text(
+(dest/f'OpenStage-Explainer-{version}{mark}-SHA256SUMS.txt').write_text(
     f'{before}  {filename}\n{portable_sha}  {portable.name}\n',encoding='utf8',newline='\n')
 print('Verified',portable.name,portable_sha,'including',len(files),'files and a checksum list.')
 

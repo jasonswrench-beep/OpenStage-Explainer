@@ -1,12 +1,12 @@
 # OpenStage Explainer for Windows
 
-**Private preview 0.97.0 · Windows x64**
+**Version 1.0.0 · Windows x64 · [Release notes](docs/release-notes/1.0.0.md)**
 
 Turn a script or voice recording into an editable, narrated lesson. Choose a presenter and setting, adjust individual scenes, and export a captioned MP4 or an offline lesson ZIP.
 
 ## Try a lesson
 
-1. Use a Windows x64 computer with Microsoft Edge WebView2. The installer and portable ZIP are unsigned evaluation builds.
+1. Use a Windows x64 computer with Microsoft Edge WebView2.
 2. Run the per-user installer or extract the entire portable ZIP and open **OpenStage Explainer.exe**. Both packages include the examples and local video checker.
 3. Choose **Try a sample** and **Preview lesson**. For the longer examples, expand **Quick start** at the top and choose **Open examples folder**. Use `Lesson.txt` to start from a script, or open `Olive/First-draft.osexplain` in the editor. Compare scene 10 with `Olive/Revised-lesson.osexplain`.
 4. Choose **Save Project** to keep an editable copy. Choose **Export Video**, then **Check Video** to inspect the MP4, SRT, VTT and transcript together in Chrome or Edge. Listen to the result to check pronunciation and meaning.
@@ -35,7 +35,7 @@ Open **Pronunciations**, type a word as it appears and enter how it should sound
 
 ## Use it with OpenStage Author
 
-Explainer works on its own. With a matching version of OpenStage Author, **Insert > Add explainer video** opens Explainer with the words from a slide, and **Save to Author** puts the captioned video on that slide. **Edit explainer video** reopens the same lesson later. See [Working with OpenStage Author](docs/Windows.md#working-with-openstage-author).
+Explainer works on its own. With OpenStage Author 1.3.0 or later, **Insert > Add explainer video** opens Explainer with the words from a slide, and **Save to Author** puts the captioned video on that slide. **Edit explainer video** reopens the same lesson later. See [Working with OpenStage Author](docs/Windows.md#working-with-openstage-author).
 
 ## Build from this checkout
 
@@ -53,11 +53,11 @@ The desktop build stages `scene/stage.html` with the native bridge and close han
 
 ## Where your work goes
 
-Previews 0.95.0 through 0.97.0 share the library at `%LOCALAPPDATA%\OpenStage\Preview 95\Library`. Exported files normally go under `Videos\OpenStage Explainer`. Keep separate copies of editable projects and their exports. Check earlier projects for edits applied to the wrong scene in Preview 94 or 0.95.0.
+Version 1.0.0 and previews from 0.95.0 on share the library at `%LOCALAPPDATA%\OpenStage\Preview 95\Library`. Exported files normally go under `Videos\OpenStage Explainer`. Keep separate copies of editable projects and their exports. Check earlier projects for edits applied to the wrong scene in Preview 94 or 0.95.0.
 
 Choose **Recovery** beside a recent project to see which version changed a scene. **Open as a copy** creates an independent project with its media. If a file is damaged, use an earlier complete version or recover just the saved script. That draft can predate scene edits. See [recovering a lesson and changing versions](docs/Windows.md#recovery-and-rollback) before a rollback.
 
-This unsigned build is for internal testing with synthetic material. The Mac target is unverified for this version.
+The Mac target is unverified for this version.
 
 ## Project references
 

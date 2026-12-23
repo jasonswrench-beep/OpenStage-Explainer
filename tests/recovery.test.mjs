@@ -48,7 +48,7 @@ test("Windows builds agree on the version, shared library identity and downgrade
   assert.equal(config.identifier,"com.openstageauthor.explainer.preview95");
   assert.equal(config.bundle.windows.allowDowngrades,false);
   const html=read("dist/stage.html");
-  assert.ok(html.includes("WINDOWS "+version.slice(2)));
+  assert.ok(html.includes("VERSION "+version));
   assert.ok(html.indexOf('id="examplesFolder"')<html.indexOf('id="script"'));
   assert.match(html,/id="lessonSteps"[\s\S]+Preview and edit scenes/);
   assert.match(html,/id="recoveryDialog"[^>]*aria-describedby="recoveryHelp"/);

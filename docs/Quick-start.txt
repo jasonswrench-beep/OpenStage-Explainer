@@ -1,11 +1,11 @@
-OpenStage Explainer for Windows     •     Preview 0.97.0
+OpenStage Explainer for Windows     •     Version 1.0.0
 Make a captioned lesson
 
 For a first lesson, choose Try a sample and then Preview lesson. To
 find the longer examples, expand Quick start at the top and choose
 Open examples folder. The standard install also puts the guides here.
 
-    %LOCALAPPDATA%\OpenStage Explainer Preview
+    %LOCALAPPDATA%\OpenStage Explainer
 
 1   Paste your script
     Open OpenStage Explainer. Paste a short script in Your script.
@@ -93,6 +93,12 @@ Recover a lesson
     from later scene edits. Preview the draft to make new scenes.
     Use Open a project to restore an editable .osexplain backup.
 
+Move from the Preview
+    This version installs beside OpenStage Explainer Preview and shows
+    the same lessons under Recent projects. Check them, then remove the
+    Preview in Windows Settings. Leave Delete the application data
+    unchecked, because both versions keep their preferences together.
+
 Change Windows versions
     Back up the library and exports first. Close the app and choose
     Uninstall before installing in the setup wizard. Leave Delete the
@@ -118,7 +124,7 @@ Make a video for an Author slide
     editor opens with the words from the slide. Make the lesson and
     choose Save to Author. Close the window without saving to cancel.
     To change it later, select the video in Author and choose Edit
-    explainer video. This needs a version of Author that supports it.
+    explainer video. This needs OpenStage Author 1.3.0 or later.
 
 Longer lessons
     In lessons with eight or more scenes, use Go to scene to enter a
@@ -134,9 +140,8 @@ Longer lessons
     A recorded voice stays with the project. If you change the words,
     listen to the scene and replace its recording when needed.
 
-This preview includes the fix for edits going to the wrong scene.
 Check projects you edited in Preview 94 or 0.95.0, especially
 after changing a character. Keep the original and save a separate copy.
 
-This unsigned x64 test build needs WebView2. Keep the Kokoro folder
-with the editor. Use synthetic material for evaluation. Read Local data.txt.
+This x64 program needs WebView2. Keep the Kokoro folder with the editor.
+Read Local data.txt.

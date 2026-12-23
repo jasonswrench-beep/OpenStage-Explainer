@@ -65,7 +65,7 @@ fn preview_library_is_separate_from_setup_and_webview() {
     let parent = PathBuf::from("Local");
     let path = library(parent.clone());
     assert_eq!(path, parent.join("OpenStage/Preview 95/Library"));
-    for setup_path in ["Programs", "OpenStage Explainer Preview",
+    for setup_path in ["Programs", "OpenStage Explainer", "OpenStage Explainer Preview",
                        "com.openstageauthor.explainer.preview95",
                        "com.openstageauthor.explainer.preview93"] {
         assert!(!path.starts_with(parent.join(setup_path)));

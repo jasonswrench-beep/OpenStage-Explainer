@@ -1,6 +1,6 @@
 {
-  "productName": "OpenStage Explainer Preview",
-  "version": "0.97.0",
+  "productName": "OpenStage Explainer",
+  "version": "1.0.0",
   "identifier": "com.openstageauthor.explainer.preview95",
   "build": {
     "frontendDist": "../dist",
@@ -10,7 +10,7 @@
     "withGlobalTauri": true,
     "windows": [
       {
-        "title": "OpenStage Explainer • Preview 97.0 • Windows",
+        "title": "OpenStage Explainer",
         "url": "stage.html",
         "width": 1360,
         "height": 900,

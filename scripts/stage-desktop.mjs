@@ -6,9 +6,9 @@ import {createHash} from "node:crypto";
 const read=name=>readFileSync("scene/"+name,"utf8").replaceAll("\r\n","\n");
 const metadata=JSON.parse(read("source.json"));
 const desktop=JSON.parse(readFileSync("src-tauri/tauri.conf.json","utf8"));
-const preview=desktop.version.replace(/^0\./,"");
 assert.equal(desktop.version,JSON.parse(readFileSync("package.json","utf8")).version);
-assert.ok(desktop.app.windows[0].title.includes("Preview "+preview+" • Windows"));
+assert.equal(desktop.productName,"OpenStage Explainer"); // Author finds the released program by the entry Setup makes for this name.
+assert.equal(desktop.app.windows[0].title,desktop.productName);
 const hash=text=>createHash("sha256").update(text).digest("hex");
 assert.equal(hash(read("actors.js")), metadata.actors, "Actor data differs from the reviewed preview");
 function adapt(name, pairs) {
@@ -50,7 +50,7 @@ for (const name of readdirSync("scene")) {
 assert.equal(read("timing.js").trim(),readFileSync("native/timing.js","utf8").replaceAll("\r\n","\n").trim(),"Use matching timing logic in both builds");
 for (const name of ["bridge.js","launch.js","close.js","author.js","voiceLibrary.js","voiceLibrary.css","author.css"]) copyFileSync("native/"+name,"dist/scene/"+name);
 adapt("stage.html",[
-  ["PREVIEW 95","WINDOWS "+preview],
+  ["PREVIEW 95","VERSION "+desktop.version],
   ["Save Project before closing · Includes 52 locations","52 locations · Autosaves on this computer"],
   ["Import a recording for sound. Scripts alone use silent timing in the browser.","Open Voice, speed and pronunciations to hear a sample or adjust how a word sounds."],
   ["TXT, TSV, SRT or VTT","DOCX, TXT, TSV, SRT or VTT"],
