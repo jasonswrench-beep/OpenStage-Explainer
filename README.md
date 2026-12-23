@@ -33,6 +33,10 @@ Open **Pronunciations**, type a word as it appears and enter how it should sound
 - For learners, choose **Share as one lesson ZIP**. Extract all files together and open `lesson.html` offline. Include the editable project only for people who need the original assets and recordings.
 - **Go to scene** appears with eight or more scenes. Keep editable backups for longer lessons. The [Windows guide](docs/Windows.md#longer-lessons) describes capacity, saving and export.
 
+## Use it with OpenStage Author
+
+Explainer works on its own. With a matching version of OpenStage Author, **Insert > Add explainer video** opens Explainer with the words from a slide, and **Save to Author** puts the captioned video on that slide. **Edit explainer video** reopens the same lesson later. See [Working with OpenStage Author](docs/Windows.md#working-with-openstage-author).
+
 ## Build from this checkout
 
 Use Node.js 22.13 or later, npm, Rust with the MSVC x64 toolchain, Visual Studio C++ build tools, a Windows SDK and WebView2. Run in PowerShell from the repository root.

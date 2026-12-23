@@ -19,7 +19,7 @@ pub(crate) const MAX_SCENES: usize = 4096;
 const MAX_MIX_SECONDS: usize = 768 * 1024 * 1024 / 4 / 44_100;
 const MAX_TAKE_BYTES: usize = 44 + MAX_MIX_SECONDS * 44_100 * 2;
 const MAX_AUDIO_BYTES: usize = 416 * 1024 * 1024;
-const MAX_PORTABLE: usize = 512 * 1024 * 1024;
+pub(crate) const MAX_PORTABLE: usize = 512 * 1024 * 1024;
 const MAX_MANIFEST: usize = 16 * 1024 * 1024;
 
 fn valid_take_header(wave: &[u8], size: usize) -> bool {
@@ -419,6 +419,42 @@ fn import(dir: &Path, project: &str, bytes: &[u8]) -> Result<Value, String> {
     }
     result
 }
+/// Author's copy of a lesson. It keeps its identity when this library has never seen it, or when the library's newest save is the very
+/// same one, so editing a lesson again and again does not fill the library with copies. A lesson that has moved on here is left alone,
+/// and Author's copy opens beside it as a separate project.
+pub fn open_source(app: &AppHandle, bytes: &[u8]) -> Result<Value, String> {
+    open_source_in(&root(app)?.join("projects"), bytes)
+}
+fn open_source_in(projects: &Path, bytes: &[u8]) -> Result<Value, String> {
+    let text = {
+        use std::io::Read;
+        let mut zip = zip::ZipArchive::new(std::io::Cursor::new(bytes))
+            .map_err(|_| "This is not a portable lesson.")?;
+        let entry = zip.by_name("project.json").map_err(|_| "Missing entry")?;
+        let mut text = String::new();
+        entry
+            .take(MAX_MANIFEST as u64 + 1)
+            .read_to_string(&mut text)
+            .map_err(|_| "Invalid manifest")?;
+        text
+    };
+    let incoming: Value = serde_json::from_str(&text).map_err(|_| "Invalid manifest")?;
+    if let Some(key) = incoming["id"].as_str().filter(|key| id(key, 32)) {
+        let dir = projects.join(key);
+        if !dir.exists() {
+            return import(&dir, key, bytes);
+        }
+        let saved = versions(&dir).iter().find_map(|p| unpack(p));
+        // Compare the saved words: the portable copy was written from exactly this text.
+        if let Some(saved) = saved.filter(|p| p.to_string() == text) {
+            if portable_bytes(&dir, &saved).is_ok() {
+                return Ok(saved);
+            }
+        }
+    }
+    let key = format!("{:032x}", number());
+    import(&projects.join(&key), &key, bytes)
+}
 pub fn editable(app: &AppHandle, project: &str, revision: u64) -> Result<Vec<u8>, String> {
     let dir = folder(app, project)?;
     editable_version(&dir, project, revision)
@@ -463,6 +499,35 @@ pub fn import_copy(app: AppHandle, request: Request<'_>) -> Result<Value, String
 #[cfg(test)]
 mod ziptests {
     use super::*;
+    #[test]
+    fn a_lesson_from_author_keeps_its_identity_without_replacing_newer_work() {
+        let base = std::env::temp_dir().join(format!("explainer-source-{}", number()));
+        let key = "0123456789abcdef0123456789abcdef";
+        let dir = base.join("first").join(key);
+        let wav = &include_bytes!("../../fixtures/listen.wav")[..];
+        let take = format!("{:x}", Sha256::digest(wav));
+        fs::create_dir_all(dir.join("takes")).unwrap();
+        file(&dir.join(format!("takes/{take}.wav")), wav).unwrap();
+        let mut p = serde_json::json!({"version":1,"id":key,"revision":3,"title":"Audio","source":"listen","draft":"listen","notes":[],"cards":[{"text":"listen","heading":"listen","art":"Listen","wordIds":["a"],"take":take,"ms":1234.5678}]});
+        checkpoint(&dir, &p).unwrap();
+        let sent = editable_version(&dir, key, 3).unwrap();
+        let count = |library: &str| fs::read_dir(base.join(library)).unwrap().count();
+        // The same computer, unchanged: no copy. Another computer: the same identity, once.
+        for library in ["first", "second", "second"] {
+            let opened = open_source_in(&base.join(library), &sent).unwrap();
+            assert_eq!((opened["id"].as_str(), count(library)), (Some(key), 1));
+        }
+        // Newer work here is kept, and Author's copy opens beside it.
+        p["revision"] = 4.into();
+        p["title"] = "Newer".into();
+        checkpoint(&dir, &p).unwrap();
+        let opened = open_source_in(&base.join("first"), &sent).unwrap();
+        assert_ne!(opened["id"], key);
+        assert_eq!((opened["title"].as_str(), count("first")), (Some("Audio"), 2));
+        assert_eq!(unpack(&versions(&dir)[0]).unwrap()["title"], "Newer");
+        assert!(open_source_in(&base.join("first"), b"not a lesson").is_err());
+        fs::remove_dir_all(base).unwrap();
+    }
     #[test]
     fn roundtrip() {
         let base = std::env::temp_dir().join(format!("explainer-zip-{}", number()));

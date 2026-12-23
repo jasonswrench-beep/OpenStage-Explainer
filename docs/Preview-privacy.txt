@@ -44,6 +44,14 @@ a system voice. Other accounts and exported lessons do not receive the
 voice file. Saved lessons include rendered audio. This package does
 not download WebView2, sign you in or publish your lessons.
 
+When OpenStage Author opens this editor, the two programs exchange
+files in a private folder under %TEMP%\OpenStage-Explainer-Sessions.
+It holds the words from the slide, the lesson and the finished video,
+and Author removes it when the edit ends or the next time it starts.
+The Author project keeps the editable lesson, with its recordings and
+pictures, in its explainer-sources folder. Published courses leave it
+out. A copy of the lesson also stays in this editor's own library.
+
 The optional Check a video.html tool reads files you select in your
 browser. Save report writes a local file with measurements. It omits
 filenames, transcript text and recordings.

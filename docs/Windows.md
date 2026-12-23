@@ -64,6 +64,17 @@ The project can hold 24 media entries with a combined 3 MB preview limit. Each i
 
 The gallery is available from 0.95.5 onward. Keep an earlier copy before adding image props or motion controls if you intend to return to a version before 0.95.4.
 
+## Working with OpenStage Author
+
+Author starts `openstage-explainer.exe --author <session folder>` and waits for it to close. In this mode the window takes the shape of the slide, leaves captions off the picture (Author keeps them as a separate track), hides choices that only apply to files on disk and changes **Export Video** to **Save to Author**. Opening Explainer from the Start menu is unchanged.
+
+- The folder must be a fresh one that Author made under `%TEMP%\OpenStage-Explainer-Sessions`. Anything else is refused with exit code 2.
+- An edited lesson keeps its scene ids, so Author can move questions and chapters with their scenes.
+- The lesson is also saved in this library. If the same project has changed here since, the copy from Author opens as a separate project and neither is overwritten.
+- The installer records its folder under `HKCU\Software\OpenStage\Explainer` (`Explainer Trial` for a build with another product name) and the uninstaller removes it. A portable copy is not registered, so Author does not find it.
+- Author starts a signed release only. An unsigned preview works with an Author trial built for that exact file: `python tools/build_installer.py --trial --explainer-exe <file>` in the Author repository.
+- `src-tauri/author-bridge.json` is stamped into the program and carries the protocol number. The exchange itself is described in Author's `docs/explainer-integration.md`. Change both programs together.
+
 ## Recovery and rollback
 
 1. Under **Recent projects** choose **Recovery**. Save times, scene counts and the changes between adjacent complete versions help identify the right one. The editor keeps up to five verified saves per lesson. **Latest complete** marks the newest version that passes the media checks.

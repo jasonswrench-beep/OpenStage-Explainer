@@ -8,6 +8,10 @@ description = "OpenStage Explainer desktop scene preview"
 [build-dependencies]
 tauri-build = { version = "=2.8.0", features = [] }
 
+[target.'cfg(windows)'.build-dependencies]
+# Adds the Author stamp (author-bridge.rc). Tauri's build already uses this crate.
+embed-resource = "=3.0.12"
+
 [dependencies]
 tauri = { version = "=2.13.0", features = [] }
 serde = { version = "1", features = ["derive"] }

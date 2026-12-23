@@ -52,6 +52,6 @@ export async function invoke(command,args) {
   }
   if(command==="save_project"&&args.data.backgrounds?.length)await storeImages(args.data);
   const result=await native(command,args);
-  if(["load_project","recover_checkpoint","import_copy"].includes(command))return openImages(result);
+  if(["load_project","recover_checkpoint","import_copy","author_source"].includes(command))return openImages(result);
   return result;
 }

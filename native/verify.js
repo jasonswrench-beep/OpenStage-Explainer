@@ -1043,6 +1043,42 @@
           summary.george=await duration(await invoke("narrate",{voiceId:"avatar:bm_george",text:"That is our final stop today.",pace:1.15}));
         }
       }
+    }else if(step.startsWith("author")){
+      // Started by Author's own round-trip test. Author reads what this leaves in the session.
+      check($("save").textContent==="Save to Author"&&$("authorNote"),"Not dressed for Author");
+      const send=async words=>{
+        $("save").click();
+        await wait(()=>$("exportOptions").open,"open save to Author");
+        check($("burn").getClientRects().length===0&&$("exportMaterials").getClientRects().length===0&&!$("exportBurn").checked&&$("exportBundle").getClientRects().length===0,"Wrong choices for Author");
+        change($("exportPreset"),"classroom","change");
+        if(words)change($("authorDescription"),words);
+        else check($("authorDescription").value==="Two slides about deadlines","Lost the description");
+        await wait(()=>!$("startExport").disabled,"encoder");
+        await log({returning:true,scenes:$("steps").children.length});
+        $("startExport").click();
+        // The window goes when Author has the lesson, so only a problem ends this wait.
+        await readyOrError(()=>false,"save to Author",100);
+      };
+      if(step==="authornew"){
+        check($("script").value.startsWith("A deadline changes."),"Lost the words from the slide");
+        const selected=Array.from($("reader").options).find(o=>o.value&&!o.value.startsWith("avatar:")&&o.value!=="silent"&&o.text.includes("en-US"));
+        check(selected,"Windows voice required");
+        change($("reader"),selected.value,"change");
+        $("make").click();
+        await readyOrError(ready,"new lesson for a slide",60);
+        await send("Two slides about deadlines");
+      }else{
+        check(ready()&&!$("back").getClientRects().length,"The lesson from the slide did not open. "+$("status").textContent);
+        if(step==="authorcancel"){
+          await log({closing:true});await invoke("qa_close");return;
+        }
+        await scene(0);$("change").click();await wait(()=>$("dialog").open,"open first scene");
+        change($("words"),"A deadline changes late on a Friday, and nobody on the team has been told.");
+        $("apply").click();
+        await wait(()=>!$("dialog").open||(!$("apply").disabled&&$("help").textContent.length>0),"edit scene",60);
+        check(!$("dialog").open,"Could not edit. "+$("help").textContent);
+        await send();
+      }
     }else if(step==="voice"){
       const selected=Array.from($("reader").options).find(o=>o.value&&!o.value.startsWith("avatar:")&&o.value!=="silent"&&o.text.includes("en-US"));
       check(selected,"Windows voice required");

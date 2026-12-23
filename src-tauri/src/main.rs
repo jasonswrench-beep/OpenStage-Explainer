@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod author;
 #[cfg(windows)]
 mod avatar_voice;
 mod files;
@@ -38,10 +39,19 @@ fn seed(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
 }
 
 fn main() {
+    let author = match author::Author::from_args(std::env::args_os().skip(1)) {
+        Ok(author) => author,
+        Err(problem) => {
+            // Author sees that the program stopped and says that its slide is unchanged.
+            eprintln!("{problem}");
+            std::process::exit(2);
+        }
+    };
     let context = tauri::generate_context!();
     #[cfg(feature = "qa")]
     let context = qa::isolated(context);
     let app = tauri::Builder::default()
+        .manage(author)
         .manage(files::Latest::default())
         .manage(files::stream::Transfer::default())
         .invoke_handler(tauri::generate_handler![
@@ -51,6 +61,9 @@ fn main() {
             files::stream::video_still,
             files::stream::cancel_video,
             files::stream::finish_video,
+            author::author_job,
+            author::author_source,
+            author::return_to_author,
             files::show_export,
             files::show_companion,
             files::narrate,

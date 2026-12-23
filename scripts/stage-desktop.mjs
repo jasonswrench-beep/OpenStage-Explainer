@@ -48,7 +48,7 @@ for (const name of readdirSync("scene")) {
   copyFileSync("scene/"+name,"dist/scene/"+name);
 }
 assert.equal(read("timing.js").trim(),readFileSync("native/timing.js","utf8").replaceAll("\r\n","\n").trim(),"Use matching timing logic in both builds");
-for (const name of ["bridge.js","launch.js","close.js","voiceLibrary.js","voiceLibrary.css"]) copyFileSync("native/"+name,"dist/scene/"+name);
+for (const name of ["bridge.js","launch.js","close.js","author.js","voiceLibrary.js","voiceLibrary.css","author.css"]) copyFileSync("native/"+name,"dist/scene/"+name);
 adapt("stage.html",[
   ["PREVIEW 95","WINDOWS "+preview],
   ["Save Project before closing · Includes 52 locations","52 locations · Autosaves on this computer"],
@@ -56,7 +56,7 @@ adapt("stage.html",[
   ["TXT, TSV, SRT or VTT","DOCX, TXT, TSV, SRT or VTT"],
   ['accept=".txt,.tsv,.srt,.vtt"','accept=".docx,.txt,.tsv,.srt,.vtt"'],
   ['<button id="hearVoice" hidden>Hear a sample</button>','<button id="hearVoice">Hear a sample</button><button type="button" id="moreVoices" hidden aria-haspopup="dialog">More voices</button>'],
-  ['</head>','<link rel="stylesheet" href="./scene/voiceLibrary.css"></head>'],
+  ['</head>','<link rel="stylesheet" href="./scene/voiceLibrary.css"><link rel="stylesheet" href="./scene/author.css"></head>'],
   ['</body>',readFileSync("native/voiceLibrary.html","utf8")+'</body>'],
   ["Clearing app or browser data removes them.","Clearing app data removes them."],
   ["Choose location and export","Export to a new folder"],
@@ -84,12 +84,31 @@ adapt("studio.js",[
     'wire("folder",()=>invoke("show_export",{movie:false}));\n'+
     'wire("examplesFolder",()=>invoke("show_companion",{item:"examples"}));\n'+
     'for(const id of ["openChecker","checkExport"])wire(id,()=>invoke("show_companion",{item:"checker"}));'],
+  // OpenStage Author: a lesson opened for one slide goes back there instead of into a folder.
+  ['project=fresh();undo=[];redo=[];btn("redo").disabled=true;clips.clear();pictures.clear();script.value="";',
+   'project=fresh();if(author)project.aspect=stageAspect(author.stage);undo=[];redo=[];btn("redo").disabled=true;clips.clear();pictures.clear();script.value="";'],
+  ['input("exportBurn").checked=input("burn").checked;','input("exportBurn").checked=burnCaptions(input("burn").checked);'],
+  ['if(dirty||(!materialsOnly&&includeSource))await checkpoint();',
+   'if(author&&identifyScenes(project.cards))dirty=true;\n    if(dirty||author||(!materialsOnly&&includeSource))await checkpoint();'],
+  ['    const dir=await save(movie,project.title,materialsOnly',`    if(author){
+      status("Saving to Author…");
+      const finished=movie;movie=undefined;
+      await giveToAuthor(finished,{title:project.title,vtt:vtt(project.captions),transcript:accessibleTranscript(project),
+        description:description(),durationMs:Math.round(audio.duration*1000),width:profile.width,height:profile.height,
+        project:{id:project.id,revision:project.revision},scenes:sceneMap(project.cards,times)});
+      status("Saved to Author.");
+      return await leave();
+    }
+    const dir=await save(movie,project.title,materialsOnly`],
 ]);
 const studio="dist/scene/studio.js";
 writeFileSync(studio,readFileSync(studio,"utf8")+`
 import {installCloseGuard} from "./close.js";
+import {vtt} from "./export.js";
+import {job as author,burnCaptions,stageAspect,identifyScenes,sceneMap,giveToAuthor,description,leave,dressForAuthor,leaving} from "./author.js";
 import {setupVoiceLibrary} from "./voiceLibrary.js";
 readersReady.then(()=>setupVoiceLibrary({invoke,previewLine,stopVoiceSample,refreshVoices})).catch(report);
+let opened;
 await installCloseGuard({
   busy:()=>busy||!!activeSync,
   hasImport:()=>!el("home").hidden&&!!(track||pendingText),
@@ -97,8 +116,26 @@ await installCloseGuard({
     await saving.catch(()=>{});
     while(dirty) await checkpoint();
   },
+  question:()=>author&&(author.edit?dirty||project.revision!==opened:project.cards.length||script.value.trim())?leaving:"",
   report
-});\n`);
+});
+if(author){
+  dressForAuthor();
+  if(author.edit){
+    lock(true);
+    try{
+      const lesson=await invoke("author_source");
+      validate(lesson);
+      project=lesson;opened=lesson.revision;dirty=false;undo=[];redo=[];clips.clear();pictures.clear();loadDraftFields(lesson);
+      lock(false);await prepare();
+    }catch(error){
+      lock(false);
+      status("Could not open the lesson from your slide. "+(error?.message??error)+" Close this window to keep the video as it is.",true);
+    }
+  }else if(author.seed){
+    script.value=author.seed;script.dispatchEvent(new Event("input"));
+  }
+}\n`);
 adapt("export.js",[
   [/export const invoke\s*=\(cmd,args\)=>\(window\s*\).__TAURI__\.core\.invoke\(cmd,args\);/,
    'import {invoke,formatExport} from "./bridge.js";\nexport {invoke};'],

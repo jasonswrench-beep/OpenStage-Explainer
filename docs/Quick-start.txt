@@ -113,6 +113,13 @@ Check an export
     Compare scene 10 with Revised-lesson.osexplain in the same folder.
     The presenter says “calendar reminder” in a different office.
 
+Make a video for an Author slide
+    In OpenStage Author, choose Insert, then Add explainer video. This
+    editor opens with the words from the slide. Make the lesson and
+    choose Save to Author. Close the window without saving to cancel.
+    To change it later, select the video in Author and choose Edit
+    explainer video. This needs a version of Author that supports it.
+
 Longer lessons
     In lessons with eight or more scenes, use Go to scene to enter a
     scene number and press Enter. Check the duration after changing a

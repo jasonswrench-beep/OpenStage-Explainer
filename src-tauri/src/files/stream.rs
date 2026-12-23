@@ -1,7 +1,7 @@
 //! A single in-progress export per editor. The WebView sends byte offsets
 //! and scene numbers only. All destinations are private, native choices.
 use super::{exports, file, lesson, number, Info, Latest, Source};
-use crate::projects::MAX_SCENES;
+use crate::{author::Author, projects::MAX_SCENES};
 use std::{
     collections::BTreeSet,
     fs::{self, File, OpenOptions},
@@ -27,7 +27,7 @@ const STALE: &str = "This export has ended. Start a new export.";
 #[derive(Default)]
 pub struct Transfer(Mutex<Option<Pending>>);
 
-pub(super) struct Pending {
+pub(crate) struct Pending {
     id: u32,
     root: PathBuf,
     base: PathBuf,
@@ -50,7 +50,7 @@ impl Drop for Pending {
 }
 
 impl Pending {
-    pub(super) fn new(base: &Path) -> Result<Self, String> {
+    pub(crate) fn new(base: &Path) -> Result<Self, String> {
         fs::create_dir_all(base).map_err(io)?;
         let id = NEXT.fetch_add(1, Ordering::Relaxed);
         let root = base.join(format!(".writing-{}-{id}", number()));
@@ -74,7 +74,7 @@ impl Pending {
         Ok(job)
     }
 
-    pub(super) fn append_legacy(&mut self, data: &[u8]) -> Result<(), String> {
+    pub(crate) fn append_legacy(&mut self, data: &[u8]) -> Result<(), String> {
         for part in data.chunks(MAX_PART) {
             self.write(self.length, part)?;
         }
@@ -158,6 +158,23 @@ impl Pending {
             }
         }
         Ok(())
+    }
+
+    /// Check the finished movie and move it to a new file on the same drive.
+    pub(crate) fn hand_over(mut self, target: &Path) -> Result<(), String> {
+        let mut movie = self.movie.take().ok_or(STALE)?;
+        movie.sync_all().map_err(io)?;
+        movie.rewind().map_err(io)?;
+        let mut header = [0; 8];
+        if self.length < 12
+            || movie.metadata().map_err(io)?.len() != self.length
+            || movie.read_exact(&mut header).is_err()
+            || &header[4..8] != b"ftyp"
+        {
+            return Err("Invalid movie. Your saved project is unchanged.".into());
+        }
+        drop(movie);
+        fs::rename(self.root.join("video.part"), target).map_err(io)
     }
 
     pub(super) fn publish(
@@ -263,7 +280,7 @@ impl Transfer {
         let job = guard.as_mut().filter(|job| job.id == id).ok_or(STALE)?;
         f(job)
     }
-    fn take(&self, id: u32) -> Result<Pending, String> {
+    pub(crate) fn take(&self, id: u32) -> Result<Pending, String> {
         let mut guard = self.0.lock().map_err(|_| STALE)?;
         if guard.as_ref().is_some_and(|job| job.id == id) {
             guard.take().ok_or(STALE.into())
@@ -274,18 +291,26 @@ impl Transfer {
 }
 
 #[tauri::command]
-pub fn begin_video(app: AppHandle, transfer: State<'_, Transfer>) -> Result<u32, String> {
+pub fn begin_video(
+    app: AppHandle,
+    transfer: State<'_, Transfer>,
+    author: State<'_, Author>,
+) -> Result<u32, String> {
     let mut guard = transfer.0.lock().map_err(|_| STALE)?;
     if guard.is_some() {
         return Err("Another movie is being exported.".into());
     }
-    let job = Pending::new(&exports(&app)?)?;
+    let base = match author.workspace()? {
+        Some(session) => session,
+        None => exports(&app)?,
+    };
+    let job = Pending::new(&base)?;
     let id = job.id;
     *guard = Some(job);
     Ok(id)
 }
 
-fn packet<'a>(request: &'a Request<'_>, min: usize, max: usize) -> Result<(u32, &'a [u8]), String> {
+pub(crate) fn packet<'a>(request: &'a Request<'_>, min: usize, max: usize) -> Result<(u32, &'a [u8]), String> {
     let InvokeBody::Raw(data) = request.body() else {
         return Err(STALE.into());
     };
@@ -324,9 +349,13 @@ pub async fn finish_video(
     request: Request<'_>,
     transfer: State<'_, Transfer>,
     last: State<'_, Latest>,
+    author: State<'_, Author>,
 ) -> Result<String, String> {
     let (id, data) = packet(&request, 2, MAX_HEADER)?;
     let job = transfer.take(id)?;
+    if author.workspace()?.is_some() {
+        return Err("Choose Save to Author to finish this lesson.".into());
+    }
     let info: Info = serde_json::from_slice(data).map_err(|_| "Could not read export settings.")?;
     let dir = tauri::async_runtime::spawn_blocking(move || {
         job.publish(info, |s| crate::projects::editable(&app, &s.id, s.revision))
