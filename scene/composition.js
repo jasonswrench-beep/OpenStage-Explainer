@@ -12,6 +12,7 @@ import {label} from "./render.js";
 import {paintCaption} from "./captionAccess.js";
 import {paintReflection,reflectionAt} from "./lessonPacing.js";
 import { timing } from "./lesson.js";
+import {sceneAt,captionAt} from "./sceneTiming.js";
 import {mediaData,propPicture} from './media.js';
 import {brand} from './brand.js';
 import {paintOverlay} from './overlays.js';
@@ -69,7 +70,7 @@ export function story(p, poster = () => false, clips) {
     const cache = new Map();
     let previous, last = -1;
     const paint = (c, ms, show) => {
-        const i = Math.max(0, times.findLastIndex(t => Math.round(ms) >= Math.round(t)));
+        const i = sceneAt(times,ms);
         const card = p.cards[i];
         if (!card)
             return;
@@ -234,8 +235,7 @@ export function story(p, poster = () => false, clips) {
         c.translate(0, height - 540);
         if (!film && !prompt && card.credit && im && !(card.blocking&&!card.blocking.showArt&&["Workplace dialogue","Definition"].includes(designs[i].layout)) && visible(card, designs[i].points.length?"item0":"art",t))
             label(c, card.credit, 480, 401, 16, 720, fg);
-        const stamp = Math.round(ms);
-        const cue = p.captions.find(s => stamp >= s.start && stamp < s.end);
+        const cue = show&&captionAt(p.captions,ms);
         if (show && cue) {
             c.save();
             c.translate(0, 540 - height);

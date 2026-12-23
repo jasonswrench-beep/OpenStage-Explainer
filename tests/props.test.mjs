@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {addProp,validProps,propPosition,propMotion,splitProps,itemPhase,measureProp} from '../dist/scene/props.js';
+import {maxMs} from '../dist/scene/duration.js';
 import {holdTime,durationOf,changeEffect,layerOf,setRange,travelOffsets,viewBounds} from '../dist/scene/propMotion.js';
 import {visible} from '../dist/scene/intervals.js';
 import {checkPropMedia,mergePictures,propOriginals,removeMedia,sceneMedia,usedMedia,validMedia} from '../dist/scene/media.js';
@@ -98,7 +99,7 @@ test('splits preserve a moving prop and a staged chart, including a second split
 });
 test('unknown fields, invalid image IDs, opposing layers and unbounded values fail validation',()=>{
  assert(validProps([sprite]));assert(validProps([{...sprite,size:250}]));
- for(const changes of [{mediaId:''},{mediaId:null},{kind:'Bench'},{behind:true},{exit:'Outside'},{travelMs:0},{lift:101},{lift:-1},{size:251},{size:9},{trim:[1]},{trim:[1,600001]},{trim:[null,0]},{layer:'front'},{src:'https://example.invalid/'}]){
+ for(const changes of [{mediaId:''},{mediaId:null},{kind:'Bench'},{behind:true},{exit:'Outside'},{travelMs:0},{lift:101},{lift:-1},{size:251},{size:9},{trim:[1]},{trim:[1,maxMs+1]},{trim:[null,0]},{layer:'front'},{src:'https://example.invalid/'}]){
   assert(!validProps([{...sprite,...changes}]),JSON.stringify(changes))
  }
  assert(!validProps([{...original,size:49}]));assert(!validProps([original,original]));

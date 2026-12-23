@@ -5,7 +5,10 @@ import {chapterText, lessonChapters} from './lessonPacing.js';
 
 const escape = value => String(value ?? '').replace(/[&<>"']/g, ch =>
     ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'})[ch]);
-const clock = ms => cueTime(ms).slice(3, 8);
+const clock = ms => {
+    const stamp = cueTime(ms).slice(0, 8);
+    return stamp.startsWith("00:") ? stamp.slice(3) : stamp;
+};
 const styles = `
 body{font-family:system-ui,sans-serif;line-height:1.55;color:#102539;background:#f6faf9;margin:0}
 main{max-width:72rem;margin:auto;padding:clamp(16px,4vw,36px)}

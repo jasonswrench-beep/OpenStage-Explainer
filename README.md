@@ -1,6 +1,6 @@
 # OpenStage Explainer for Windows
 
-**Private preview 0.95.6 · Windows x64**
+**Private preview 0.96.0 · Windows x64**
 
 Turn a script or voice recording into an editable, narrated lesson. Choose a presenter and setting, adjust individual scenes, and export a captioned MP4 or an offline lesson ZIP.
 
@@ -21,9 +21,17 @@ Turn a script or voice recording into an editable, narrated lesson. Choose a pre
 
 ## Narration
 
-The Windows package starts new scripts with **Heart**. Expand **Choose a voice and speed** to change the narrator. **Hear a sample** plays a short line. **More voices** lets you compare 28 English Kokoro voices offline. Ten voices are included, with Michael as the initial second speaker in dialogue.
+The Windows package starts new scripts with **Heart**. Expand **Voice, speed and pronunciations** to change the narrator. **Hear a sample** plays a short line. **More voices** lets you compare 28 English Kokoro voices offline. Ten voices are included, with Michael as the initial second speaker in dialogue.
 
 For an optional voice, choose **Download** to open the [official Kokoro files](https://huggingface.co/hexgrad/Kokoro-82M/tree/f3ff3571791e39611d31c381e3a41a3af07b4987/voices) in your browser. Select the downloaded `.pt` file with **Add voice files**, then choose **Use**. The local editor verifies each file. You can also select a system voice or bring your own recording. Saved audio continues to play on computers without the voice.
+
+Open **Pronunciations**, type a word as it appears and enter how it should sound. For example, use **SQL** and **sequel**. Listen before saving. The list belongs to this project. It changes the affected generated speech and preserves your written text, imported sound and recordings.
+
+## Prepare a lesson for students
+
+- **Export Video** offers a poster, numbered scene images and asset credits. Enter a range such as `1, 3–5` and choose **Save these files only** to skip the movie.
+- For learners, choose **Share as one lesson ZIP**. Extract all files together and open `lesson.html` offline. Include the editable project only for people who need the original assets and recordings.
+- **Go to scene** appears with eight or more scenes. Keep editable backups for longer lessons. The [Windows guide](docs/Windows.md#longer-lessons) describes capacity, saving and export.
 
 ## Build from this checkout
 
@@ -41,7 +49,7 @@ The desktop build stages `scene/stage.html` with the native bridge and close han
 
 ## Where your work goes
 
-Previews 0.95.0 through 0.95.6 share the library at `%LOCALAPPDATA%\OpenStage\Preview 95\Library`. Exported files normally go under `Videos\OpenStage Explainer`. Keep separate copies of editable projects and their exports. Check earlier projects for edits applied to the wrong scene in Preview 94 or 0.95.0.
+Previews 0.95.0 through 0.96.0 share the library at `%LOCALAPPDATA%\OpenStage\Preview 95\Library`. Exported files normally go under `Videos\OpenStage Explainer`. Keep separate copies of editable projects and their exports. Check earlier projects for edits applied to the wrong scene in Preview 94 or 0.95.0.
 
 Choose **Recovery** beside a recent project to see which version changed a scene. **Open as a copy** creates an independent project with its media. If a file is damaged, use an earlier complete version or recover just the saved script. That draft can predate scene edits. See [recovering a lesson and changing versions](docs/Windows.md#recovery-and-rollback) before a rollback.
 

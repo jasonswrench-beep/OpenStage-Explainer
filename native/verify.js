@@ -48,21 +48,37 @@
     check($("checkExport").hidden,"Video checker shown for project file");
     await log({saved:$("resultLine").textContent});
   };
-  const exportVideo=async bundle=>{
+  function materials(){
+    $("exportMaterials").open=true;
+    change($("includePoster"),true,"change");
+    change($("posterScene"),"2","change");
+    change($("includeScenes"),true,"change");
+    change($("imageNumbers"),"1, 3");
+    change($("includeCredits"),true,"change");
+    change($("creditNotes"),"Class exercise by Studio 96.");
+  }
+  const exportVideo=async (bundle,editable=bundle)=>{
     if(keyCheck)command($("copy"));else $("save").click();
     await wait(()=>$("startExport").closest("dialog").open,"open export");
     change($("exportBundle"),bundle,"change");
-    if(bundle)change($("exportSource"),true,"change");
+    if(["materials96","extendedreturn"].includes(step))change($("exportPreset"),"classroom","change");
+    if(step==="materials96")materials();
+    if(bundle)change($("exportSource"),editable,"change");
+    if(step==="materials96"&&bundle){
+      check($("packageHelp").textContent.startsWith(editable?"Editable ZIP":"Learner ZIP"),"Unclear lesson contents");
+      change($("exportBurn"),false,"change");
+    }
     change($("exportPlayer"),true,"change");change($("exportStoryboard"),true,"change");
     await wait(()=>!$("startExport").disabled,"encoder");
     await log({encoder:$("encoderReadiness").textContent,bundle});
     if(keyCheck)command($("exportPreset"));else $("startExport").click();
-    await readyOrError(()=>ready()&&$("resultLine").textContent.includes("exported to"),"export",step==="endurance"?2000:280);
+    await wait(()=>!$("startExport").closest("dialog").open,"accept export");
+    await readyOrError(()=>ready()&&$("resultLine").textContent.includes(bundle?"Lesson ZIP exported to":"Video exported to"),"export",step==="extendedreturn"?2500:step==="endurance"?2000:280);
     check(!$("saved").hidden&&$("open").hidden===bundle,"Wrong export links");
     check($("checkExport").hidden===bundle,"Wrong check button after export");
     if(step==="main"&&!bundle)await checkLink("checkExport","Check a video.html");
     if(keyCheck)check(document.activeElement===$("open"),"Play saved video should have focus");
-    await log({exported:$("resultLine").textContent});
+    await log({exported:$("resultLine").textContent,bundle,editable});
   };
   const enter=async sample=>{
     await pick("file",sample,sample+".osexplain");
@@ -175,7 +191,171 @@
       await invoke("qa_close");
       return;
     }
-    if(["draftlesson","reviselesson","castlesson","castrevise"].includes(step)){
+    const savedLesson=async title=>{
+      const rows=await invoke("recent");
+      const row=title?rows.find(x=>x.title===title):rows[0];
+      check(row,"Expected a saved lesson");
+      return invoke("load_project",{project:row.id,previous:false});
+    };
+    if(step==="speed96"){
+      check($("reader").value==="avatar:af_heart","Expected Heart");
+      const text=new TextDecoder().decode(await invoke("qa_sample",{sample:"practice"}));
+      change($("script"),text);
+      check(text.trim().split(/\s+/).length===120,"Wrong input");
+      const start=performance.now(),elapsed=()=>(performance.now()-start)/1000;
+      summary.beforePreview=start/1000;
+      $("make").click();
+      await readyOrError(()=>!$("edit").hidden&&$("voice").readyState>=2,"first scene",110);
+      summary.firstScene=elapsed();
+      check($("steps").children.length===1&&!$("play").disabled&&!$("jobMeter").closest("[hidden]"),"First scene unavailable");
+      $("play").click();
+      await readyOrError(()=>$("voice").currentTime>.1,"playing the first scene",5);
+      summary.playing=elapsed();
+      $("play").click();
+      await log({firstScene:summary.firstScene,playing:summary.playing});
+      await readyOrError(ready,"complete draft",240);
+      summary.total=elapsed();
+      summary.scenes=$("steps").children.length;
+      check(summary.scenes===15,"Wrong practice scene count");
+      check($("jobMeter").closest("[hidden]"),"Progress remained visible");
+      const p=await savedLesson();
+      check(p.cards.length===15&&p.cards.every(c=>c.take&&c.voiceId==="avatar:af_heart"),"Missing scene or take");
+      await log({full:summary.total,scenes:summary.scenes});
+      // Check a real edit after the previous 45 second idle period.
+      await new Promise(resolve=>setTimeout(resolve,47500));
+      await scene(0);$("change").click();await wait(()=>$("dialog").open,"open first scene");
+      change($("words"),"Let's try a different approach today.");
+      const retake=performance.now();$("apply").click();
+      await wait(()=>!$("dialog").open||(!$("apply").disabled&&$("help").textContent.length>0),"first retake",90);
+      check(!$("dialog").open,"Warm retake failed "+$("help").textContent);
+      summary.retake=(performance.now()-retake)/1000;
+      await home();change($("script"),text);$("make").click();
+      await readyOrError(()=>!$("edit").hidden&&!$("cancel").hidden,"wait for cancel",120);
+      $("cancel").click();
+      await wait(()=>!$("home").hidden&&!$("make").disabled,"return after cancel",60);
+      check($("script").value===text&&$("status").textContent.includes("Stopped"),"Cancel lost script");
+      summary.cancelKeepsScript=true;
+    }else if(step==="readings96"||step==="readback96"){
+      const text="QDA is a useful method.\nKeep the original words.\nNow read the chart.";
+      const say=()=>$("readingList").querySelector('input[name="say"]');
+      const open=async id=>{
+        $(id).click();
+        await wait(()=>$("pronunciationDialog").open&&say(),"pronunciation dialog");
+      };
+      const apply=async()=>{
+        $("readingApply").click();
+        await wait(()=>!$("pronunciationDialog").open||!$("readingApply").disabled,"save pronunciations",90);
+        check(!$("pronunciationDialog").open,"Could not apply. "+$("readingNote").textContent);
+      };
+      const verify=(p,reading)=>{
+        check(p.pronunciations?.[0]?.say===reading,"Reading did not persist");
+        check(p.cards.length===3&&p.cards[0].text==="QDA is a useful method."&&p.draft===text,"Changed words in the project");
+      };
+      if(step==="readings96"){
+        change($("script"),text);
+        $("narration").open=true;
+        await open("draftReadings");
+        change($("readingList").querySelector('input[name="term"]'),"QDA");
+        change(say(),"cue dee ay");await apply();
+        $("make").click();await readyOrError(ready,"generate pronunciations",140);
+        const p=await savedLesson();verify(p,"cue dee ay");
+        const expected=await invoke("narrate",{text:"cue dee ay is a useful method.",voiceId:"avatar:af_heart",pace:1});
+        const bytes=await invoke("get_take",{project:p.id,digest:p.cards[0].take});
+        const a=new Uint8Array(expected),b=new Uint8Array(bytes);
+        check(a.length===b.length&&a.every((v,i)=>v===b[i]),"Saved audio differs from the reading");
+        await open("lessonReadings");change(say(),"qualitative data analysis");
+        check(/one scene|1 scene/i.test($("readingNote").textContent),"Wrong retake count. "+$("readingNote").textContent);
+        $("readingApply").click();$("readingCancel").click();
+        await wait(()=>!$("readingApply").disabled,"stop retake",50);
+        check($("pronunciationDialog").open&&/unchanged/.test($("readingNote").textContent),"Did not stop");
+        $("readingCancel").click();await new Promise(resolve=>setTimeout(resolve,150));
+        await open("lessonReadings");check(say().value==="cue dee ay","Lost previous rule on cancellation");
+        change(say(),"qualitative data analysis");await apply();
+        $("undo").click();await readyOrError(()=>ready()&&!$("redo").disabled,"undo readings");
+        await open("lessonReadings");check(say().value==="cue dee ay","Undo lost previous rule");
+        $("readingCancel").click();await new Promise(resolve=>setTimeout(resolve,150));
+        $("redo").click();await readyOrError(()=>ready()&&$("redo").disabled,"redo readings");
+        await saveCopy("Pronunciation practice");
+        const q=await savedLesson("Pronunciation practice");verify(q,"qualitative data analysis");
+        summary.changed=q.cards.map((c,i)=>c.take!==p.cards[i].take);
+        check(summary.changed.join(",")==="true,false,false","Wrong narration changed");
+        summary.exactMatch=true;
+        await exportVideo(false);
+      }else{
+        await enter("performance");
+        await open("lessonReadings");check(say().value==="qualitative data analysis","Lost reading in portable file");
+        change(say(),"queue data");$("readingApply").click();
+        await wait(()=>!$("readingApply").disabled,"missing voice protection");
+        check($("pronunciationDialog").open&&/installed voice/.test($("readingNote").textContent),"Missing voice replaced");
+        $("readingCancel").click();
+        await saveCopy("Reopened readings");
+        const p=await savedLesson("Reopened readings");verify(p,"qualitative data analysis");
+        summary.preserved=p.cards.map(c=>c.take);
+      }
+    }else if(step==="materials96"){
+      await enter("pair");
+      $("save").click();await wait(()=>$("startExport").closest("dialog").open,"open export");
+      change($("exportPreset"),"classroom","change");materials();
+      change($("creditNotes"),"file:///private/path");
+      check($("saveMaterials").disabled&&$("creditNotes").getAttribute("aria-invalid")==="true","Local file reference accepted");
+      change($("creditNotes"),"Class exercise by Studio 96.");
+      change($("imageNumbers"),"4-9");
+      check($("saveMaterials").disabled&&$("imageNumbers").getAttribute("aria-invalid")==="true","Invalid scenes permitted");
+      change($("imageNumbers"),"1–3");
+      check(!$("saveMaterials").disabled,"Range rejected");
+      $("saveMaterials").click();
+      await readyOrError(()=>ready()&&$("resultLine").textContent.includes("Teaching files saved"),"save image folder");
+      check(!$("saved").hidden&&$("open").hidden&&$("checkExport").hidden,"Wrong teaching file actions");
+      summary.images=$("resultLine").textContent;
+      await exportVideo(true,false);
+      await exportVideo(true,true);
+      $("save").click();await wait(()=>$("startExport").closest("dialog").open,"open export for cancellation");
+      change($("exportBundle"),false,"change");
+      await wait(()=>!$("startExport").disabled,"encoder");
+      $("startExport").click();
+      await wait(()=>!$("cancel").hidden&&$("jobMeter").value>=1,"start rendering",40);
+      $("cancel").click();
+      await readyOrError(()=>ready()&&$("status").textContent.includes("Export canceled"),"cancel movie",30);
+      summary.canceled=true;
+      await exportVideo(false);
+    }else if(step==="materialsreturn"){
+      await enter("performance");
+      await scene(2);
+      await saveCopy("Reopened teaching file");
+      const p=await savedLesson("Reopened teaching file");
+      check(p.cards.length===3&&p.cards.every(c=>c.take&&c.text),"Incomplete editable source");
+      summary.takes=p.cards.map(c=>c.take);
+    }else if(step==="extended96"||step==="extendedreturn"){
+      const first=step==="extended96",started=performance.now();
+      if(first){
+        await pick("scriptFile","extendedtext","Extended.vtt");
+        await wait(()=>$("script").value||!$("reviewScript").hidden,"caption import");
+        if(!$("reviewScript").hidden)$("replaceText").click();
+        await pick("audioFile","extended","Extended.wav");
+        await wait(()=>$("importNote").textContent.includes("Audio ready")||$("importNote").classList.contains("problem"),"read recording",90);
+        check(!$("importNote").classList.contains("problem")&&$("followCues").checked,"Could not combine audio and subtitles. "+$("importNote").textContent);
+        $("make").click();
+      }else await pick("file","performance","Performance.osexplain");
+      await readyOrError(ready,"open long lesson",150);
+      summary.importSeconds=(performance.now()-started)/1000;
+      summary.scenes=$("steps").children.length;
+      summary.ms=Number($("seek").max);
+      check(summary.scenes===194&&Math.abs(summary.ms-780000)<=1,"Wrong extent "+summary.scenes+" / "+summary.ms);
+      check(!$("sceneJump").hidden,"Missing jump");
+      change($("sceneNumber"),"194");$("sceneJump").requestSubmit();
+      await wait(()=>$("steps").lastElementChild.getAttribute("aria-current")==="true","jump to last scene");
+      await capture(779.3);
+      const title=first?"Extended import":"Extended copy";
+      await saveCopy(title);
+      const p=await savedLesson(title);
+      check(p.cards.length===194&&p.cards.every(c=>c.take&&c.text&&c.ms),"Incomplete long save");
+      await log({scenes:summary.scenes,ms:summary.ms,importSeconds:summary.importSeconds});
+      if(!first){
+        const start=performance.now();
+        await exportVideo(false);
+        summary.exportSeconds=(performance.now()-start)/1000;
+      }
+    }else if(["draftlesson","reviselesson","castlesson","castrevise"].includes(step)){
       const casting=step.startsWith("cast");
       const before="When a deadline changes",after="When a deadline changes - revised";
       const practice="A coworker says, “Nobody told me the deadline had changed.” Before you defend yourself, try three steps. First, listen. Let the other person finish, even if you think you know what happened. Second, paraphrase. You might say, “You planned around the original deadline and learned about the change this morning. Did I get that right?” Pause and give your coworker a chance to correct you. Third, agree on the next step. Ask, “Would a calendar update help us both keep track of changes?” Wait for an answer before making a promise. Now imagine you’re the coworker. Which response would make you more willing to speak up next time? Listen, paraphrase and agree on a next step. Try it with someone.";

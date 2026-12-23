@@ -1,3 +1,28 @@
+// Find the last start at or before the playhead. Use the same rounded
+// millisecond for row selection, canvas rendering, captions and keyboard jumps.
+export function sceneAt(times,ms){
+ const stamp=Math.round(ms);
+ let lo=0,hi=times.length;
+ while(lo<hi){
+   const middle=(lo+hi)>>>1;
+   if(Math.round(times[middle])<=stamp)lo=middle+1;
+   else hi=middle;
+ }
+ return Math.max(0,lo-1);
+}
+
+export function captionAt(captions,ms){
+ const stamp=Math.round(ms);
+ let lo=0,hi=captions.length;
+ while(lo<hi){
+   const middle=(lo+hi)>>>1;
+   if(captions[middle].start<=stamp)lo=middle+1;
+   else hi=middle;
+ }
+ const cue=captions[lo-1];
+ return cue&&stamp<cue.end?cue:undefined;
+}
+
 // Each mix has a single pending position. An explicit user seek replaces
 // that position even while the audio element is still loading its metadata.
 export function lessonClock(voice,attach,draw){

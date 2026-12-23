@@ -21,7 +21,7 @@ export function alignRecording(plan,pcm,rate,signal){
   if(typeof Worker!=='function'||typeof DecompressionStream!=='function')
    throw Error('This preview needs a current version of Edge or Chrome for offline sync.');
   if(pcm.length<rate*.5||pcm.length>rate*maxSeconds)
-   throw Error('Use a narrated recording from half a second to ten minutes.');
+   throw Error('Use at least half a second of narration and keep the decoded track under 768 MiB.');
   const reduced=downsample(pcm,rate);
   const url=URL.createObjectURL(new Blob([workerModel,workerSource],{type:'text/javascript'}));
   let worker,timeout;

@@ -1,0 +1,74 @@
+#jobText{min-width:0;flex:1;overflow-wrap:anywhere}
+#activity #status{margin:.15rem 0;line-height:1.35}
+#jobDetail:not([hidden]),#sceneJump:not([hidden]){display:flex;gap:.65rem;align-items:center;flex-wrap:wrap}
+#jobMeter{height:.85rem;min-width:6rem;flex:1;accent-color:#08634f}
+#jobTime{font-size:.86rem;font-variant-numeric:tabular-nums;color:#184c40}
+#sceneJump{margin:.4rem 0}
+#sceneJump label{font-size:.9rem;font-weight:650}
+#sceneNumber{width:5rem;padding:.32rem .45rem;font:inherit}
+#sceneJump button{min-height:32px;padding:.3rem .7rem}
+#exportOptions{max-height:94vh;overflow:auto}
+#exportMaterials{margin:.75rem 0 0;padding:.65rem .8rem;border:1px solid #a8cac2;border-radius:9px;background:#f6fbf9}
+#exportMaterials summary{font-weight:700;color:#164b41;cursor:pointer}
+#exportMaterials p{margin:.4rem 0;line-height:1.45;font-size:.93rem}
+.materialRow{display:grid;grid-template-columns:minmax(10rem,1fr) minmax(0,2.3fr);align-items:start;gap:.6rem;margin:.65rem 0}
+.materialRow label[hidden]{display:none}
+.materialRow input[type=text],.materialRow textarea,.materialRow select{display:block;width:100%;max-width:100%;font-size:1rem;margin-top:.25rem}
+#materialNote{flex:1 1 15rem}
+#exportMaterials .problem{color:#9c3022}
+@media(max-width:560px){.materialRow{grid-template-columns:1fr}}
+#pronunciationDialog{width:min(760px,94vw);max-height:92vh;padding:clamp(14px,3vw,26px);overflow:auto}
+#pronunciationDialog h2{margin:0}
+#readingHelp,.readingExample{max-width:70ch;line-height:1.5;margin:.55rem 0}
+#readingFields{border:0;margin:1rem 0 0;padding:0;min-width:0}
+#readingFields label{font-size:.9rem;display:grid;gap:.32rem;font-weight:650;min-width:0}
+#readingFields input,#readingVoice{width:100%;min-width:0;font-weight:400;color:#162e2b;background:white}
+#readingVoice{max-width:100%;width:min(100%,22rem)}
+#readingList{max-height:min(35vh,24rem);overflow:auto;overscroll-behavior:contain;padding:4px;margin:.65rem -4px}
+.readingRow{display:grid;gap:.6rem;align-items:end;grid-template-columns:1fr 1.3fr auto auto;padding:.7rem .35rem;border-top:1px solid #c3d8d2}
+.readingRow button,.readingRow input{min-height:40px}
+#readingNote{margin:.65rem 0;color:#234c46;min-height:1.4em;overflow-wrap:anywhere}
+#draftReadings{margin-top:6px}
+.visuallyHidden{position:absolute!important;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media(max-width:680px){.readingRow{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}#readingList{max-height:32vh}}
+/* Keep the scene tools in view while the selected row moves inside the list. */
+@media(min-width:811px){
+  #edit:not(.bigStage) #side:has(#paneScenes:not([hidden])){
+    display:flex;flex-direction:column;height:clamp(369px,calc(100vh - 282px),710px);
+    max-height:none;min-height:0;overflow:auto
+  }
+  #edit #paneScenes:not([hidden]){min-height:0;flex:1;display:flex;flex-direction:column}
+  #edit #paneScenes>*:not(#steps),#side #tray{flex:none}
+  #edit #side #paneScenes #steps{flex:1;max-height:none;min-height:76px;align-content:start}
+  #edit #paneScenes #tools{padding-top:8px}
+}
+@media(max-width:810px){
+  #edit #side:has(#paneScenes:not([hidden])){max-height:none}
+  #edit #side #paneScenes #steps{max-height:clamp(154px,41vh,360px)}
+}
+#sceneNumber,#readingFields input,#imageNumbers,#creditNotes{
+  font:inherit;color:#162e2b;background:white;border:1px solid #91a8b1;
+  border-radius:7px;padding:.45rem .6rem;min-height:35px;box-sizing:border-box
+}
+#sceneJump{gap:.48rem}
+#sceneJump label{font-size:.87rem}
+#sceneNumber{min-height:32px;width:5.1rem;padding:.3rem .45rem}
+#imageNumbers[aria-invalid=true],#readingFields input[aria-invalid=true]{border:2px solid #a02e1b}
+#readingFields label{margin-bottom:0}
+#readingFields .readingRow input{min-height:40px}
+#readingFields .readingRow{padding-inline:4px}
+#readingNote.problem{color:#982f22}
+#readingVoice{margin-top:.25rem}
+#creditNotes{resize:vertical}
+#guideReview .finishHint{margin:.65rem 0 .4rem;color:#234c46}
+#exportHeading{margin-bottom:.55rem}
+#exportMaterials .materialRow label{margin:0}
+#exportOptions .materialRow :is(select,input[type=text],textarea){font-weight:400}
+#exportOptions .materialRow select{padding:.42rem .55rem}
+#exportOptions .materialRow{align-items:center;gap:.55rem;margin:.55rem 0}
+#exportOptions .exportControls label{margin:0}
+#exportOptions #encoderReadiness{margin:.5rem 0}
+#exportOptions #exportReview{margin:.25rem 0 .65rem}
+#exportOptions #packageHelp{margin-bottom:.6rem}
+@media(max-height:680px){#exportOptions #exportPreview{max-height:34vh}}
+@media(max-width:440px){#sceneJump{gap:.35rem}#sceneNumber{width:4.5rem}}

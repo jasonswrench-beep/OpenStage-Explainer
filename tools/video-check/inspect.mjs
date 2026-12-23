@@ -1,4 +1,6 @@
 // Compare OpenStage sidecar files without interpreting lesson text as markup.
+// Mirrors the editor's mono Float32 mixer budget, including pauses.
+export const maxMovieSeconds=Math.floor(768*1024*1024/4/44100);
 export const tidy=text=>text.replace(/^\uFEFF/,'').normalize('NFC').trim().replace(/\s+/gu,' ');
 const entities={'&amp;':'&','&gt;':'>','&lt;':'<','&quot;':'"','&apos;':"'",'&#39;':"'"};
 const unescapeVtt=text=>text.replace(/&(?:amp|lt|gt|quot|apos|#39);/g,x=>entities[x]);
@@ -13,10 +15,10 @@ function stamp(t,kind){
 }
 export function parseTrack(text,kind){
  const name=kind==='srt'?'SRT':'WebVTT';
- if(text.length>2000000)throw Error(name+' is too large. Select a caption file saved by OpenStage.');
+ if(text.length>8000000)throw Error(name+' is too large. Select a caption file saved by OpenStage.');
  const parts=text.replace(/^\uFEFF/,'').trim().replace(/\r\n?/g,'\n').split(/\n[ \t]*\n+/);
  if(kind==='vtt'&&parts.shift()!=='WEBVTT')throw Error('WebVTT needs a WEBVTT header. Choose the original .vtt file.');
- if(!parts.length||parts.length>5000)throw Error(name+' has no readable captions or too many entries.');
+ if(!parts.length||parts.length>65536)throw Error(name+' has no readable captions or too many entries.');
  return parts.map((block,i)=>{
   const lines=block.split('\n'),description=name+' caption '+(i+1);
   if(kind==='srt'&&lines.shift()?.trim()!==String(i+1))throw Error(description+' has the wrong number.');
@@ -83,7 +85,7 @@ export function validateFrame(t,index){
  if(!Number.isFinite(t)||Math.abs(t-index/30)>0.000004)throw Error('Frame '+(index+1)+' falls outside its 30 fps position at '+clock(index/30*1000)+'.')
 }
 export function frameStats(packetCount,decoded,lastEnd){
- if(!packetCount||packetCount>18000)throw Error('Choose an OpenStage movie of up to ten minutes.');
+ if(!packetCount||packetCount>maxMovieSeconds*30)throw Error('Choose an OpenStage movie within the audio mix budget.');
  if(decoded!==packetCount)throw Error('The player decoded '+decoded+' of '+packetCount+' video frames. Export the movie again.');
  if(!Number.isFinite(lastEnd)||Math.abs(lastEnd-decoded/30)>.00001)throw Error('The final video frame has the wrong duration.');
  return {frames:decoded,fps:30,seconds:decoded/30}
@@ -106,7 +108,7 @@ export async function inspectMovie(file,library,progress,signal){
   if(!await v.canDecode()||!await a.canDecode())throw Error('This browser cannot decode both tracks. Try a current desktop Chrome or Edge browser.');
   let packets=0,lastEnd=0;
   for await(const p of new EncodedPacketSink(v).packets(undefined,undefined,{metadataOnly:true})){
-   if(++packets>18000)throw Error('Choose a movie up to ten minutes long.');
+   if(++packets>maxMovieSeconds*30)throw Error('Choose a movie within the OpenStage audio mix budget.');
    lastEnd=Math.max(lastEnd,p.timestamp+p.duration)
   }
   if(!packets)throw Error('The movie contains no video frames.');
@@ -134,7 +136,7 @@ export async function inspectMovie(file,library,progress,signal){
     }
     audioSamples+=sample.numberOfFrames;
     audioEnd=sample.timestamp+sample.duration;
-    if(audioEnd>601)throw Error('The soundtrack runs beyond ten minutes.');
+    if(audioEnd>maxMovieSeconds+1)throw Error('The soundtrack is longer than the editor supports.');
     if(++chunks%120===0)progress('Checking the soundtrack',.85+.15*Math.min(1,audioEnd/picture.seconds))
    }finally{sample.close()}
   }

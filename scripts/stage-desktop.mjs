@@ -52,7 +52,7 @@ for (const name of ["bridge.js","launch.js","close.js","voiceLibrary.js","voiceL
 adapt("stage.html",[
   ["PREVIEW 95","WINDOWS "+preview],
   ["Save Project before closing · Includes 52 locations","52 locations · Autosaves on this computer"],
-  ["Import a recording for sound. Scripts alone use silent timing in the browser.","Choose a voice for offline narration or import your own audio."],
+  ["Import a recording for sound. Scripts alone use silent timing in the browser.","Open Voice, speed and pronunciations to hear a sample or adjust how a word sounds."],
   ["TXT, TSV, SRT or VTT","DOCX, TXT, TSV, SRT or VTT"],
   ['accept=".txt,.tsv,.srt,.vtt"','accept=".docx,.txt,.tsv,.srt,.vtt"'],
   ['<button id="hearVoice" hidden>Hear a sample</button>','<button id="hearVoice">Hear a sample</button><button type="button" id="moreVoices" hidden aria-haspopup="dialog">More voices</button>'],
@@ -78,12 +78,8 @@ adapt("studio.js",[
   ["Recovery version kept in this tab.","Recovery version saved on this computer."],
   ["Kept in this tab. Use Save Project before closing.","Saved on this computer. Choose Save Project for a portable copy."],
   ["This tab cannot save the encoding preference.","Could not remember the encoding preference."],
-  ["Your script is ready. Import narration for sound, or preview with silent timing.","Preview to hear the selected voice and edit your scenes."],
+  ["Your script is ready. Import narration for sound, or preview with silent timing.","Preview creates the narration and scenes. You can edit both."],
   ["Paste or import a script, import narration, or choose a lesson template.","Paste your script or choose Try a sample to begin."],
-  ['resultLine((bundle?"Lesson ZIP exported to ":"Video exported to ")+dir);',
-    'el("saved").hidden=false;el("open").hidden=bundle;el("checkExport").hidden=bundle;resultLine((bundle?"Lesson ZIP exported to ":"Video exported to ")+dir);'],
-  ['el("saved").hidden=false;el("open").hidden=true;',
-    'el("saved").hidden=false;el("open").hidden=true;el("checkExport").hidden=true;'],
   ['wire("folder",()=>invoke("show_export",{movie:false}));',
     'wire("folder",()=>invoke("show_export",{movie:false}));\n'+
     'wire("examplesFolder",()=>invoke("show_companion",{item:"examples"}));\n'+

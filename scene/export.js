@@ -3,7 +3,7 @@ import {EncoderFailure,withEncoder,encoderPreference} from "./encoder.js";
 import {exportProfile,                  } from "./exportProfiles.js";
 import {srt} from "./captionAccess.js";
                                          
-import { Output, BufferTarget, Mp4OutputFormat, CanvasSource, AudioBufferSource } from "./mediabunny.js";
+import { Output, StreamTarget, Mp4OutputFormat, CanvasSource, AudioBufferSource } from "./mediabunny.js";
 
                                                         
 const previewOpusFallback=true;
@@ -54,15 +54,35 @@ export async function encode(paint      , audio            , cc        , signal 
   const canvas=document.createElement("canvas");
   canvas.width=width;canvas.height=height;
   const c=canvas.getContext("2d",{alpha:false}) ;
-  const target=new BufferTarget();
-  const output=new Output({format:new Mp4OutputFormat({fastStart:"in-memory"}),target});
+  // Keep MP4 metadata at the front. The muxer backfills the reserved index
+  // through positional writes instead of buffering the entire movie.
+  const frames=Math.ceil(audio.length*fps/rate);
+  let id,writeError;
+  const target=new StreamTarget(new WritableStream({
+    async write({data,position}){
+      signal.throwIfAborted();
+      if(!data.length)return;
+      const body=new Uint8Array(12+data.byteLength);
+      const block=new DataView(body.buffer);
+      block.setUint32(0,id,true);
+      block.setBigUint64(4,BigInt(position),true);
+      body.set(data,12);
+      try{await invoke("video_part",body)}
+      catch(error){writeError=error;throw error}
+    }
+  }),{chunked:true,chunkSize:2*1024*1024});
+  const output=new Output({format:new Mp4OutputFormat({fastStart:"reserve"}),target});
   const movie=new CanvasSource(canvas,{codec:"avc",bitrate,hardwareAcceleration});
   const sound=new AudioBufferSource({codec:audioCodec,bitrate:audioBitrate});
-  output.addVideoTrack(movie,{frameRate:fps});
-  output.addAudioTrack(sound);
-  const frames=Math.ceil(audio.length*fps/rate);
+  output.addVideoTrack(movie,{frameRate:fps,maximumPacketCount:frames+1});
+  // Allow encoder priming, padding and 10 ms Opus packets.
+  output.addAudioTrack(sound,{maximumPacketCount:Math.ceil(audio.length/rate*100)+64});
   let encoding=true;
   try {
+    encoding=false;
+    id=await invoke("begin_video");
+    signal.throwIfAborted();
+    encoding=true;
     await output.start();
     for(let i=0;i<frames;i++){
       encoding=false;signal.throwIfAborted();
@@ -75,16 +95,18 @@ export async function encode(paint      , audio            , cc        , signal 
       paint(c,i*1000/fps,cc);
       encoding=true;await movie.add(i/fps,1/fps);encoding=false;
       if(i%12===0){
-        progress(Math.floor(100*i/frames));
+        progress(Math.floor(100*(i+1)/frames),i+1,frames);
         await new Promise(r=>setTimeout(r,0));
       }
     }
     signal.throwIfAborted();
     encoding=true;await output.finalize();
     signal.throwIfAborted();
-    return target.buffer ;
+    return id;
   } catch(e) {
     if(output.state==="started")await output.cancel().catch(()=>{});
+    if(id!==undefined)await invoke("cancel_video",{id}).catch(()=>{});
+    if(writeError)throw writeError;
     if(encoding&&hardwareAcceleration==="prefer-hardware")throw new EncoderFailure(e);
     throw e;
   } finally {
@@ -94,10 +116,10 @@ export async function encode(paint      , audio            , cc        , signal 
 }
                                                                                  
 export const invoke       =(cmd,args)=>(window                                                 ).__TAURI__.core.invoke(cmd,args);
-export async function save(mp4            , title       , cues      , transcript       , extras                                                                                                                                   ={}) {
+export async function save(mp4,title,cues,transcript,extras={}) {
   const header=new TextEncoder().encode(JSON.stringify({title,vtt:vtt(cues),srt:srt(cues),transcript,...extras}));
-  const bytes=new Uint8Array(4+header.length+mp4.byteLength);
-  new DataView(bytes.buffer).setUint32(0,header.length,true);
-  bytes.set(header,4);bytes.set(new Uint8Array(mp4),4+header.length);
-  return invoke        ("save_video",bytes);
+  const bytes=new Uint8Array(4+header.length);
+  new DataView(bytes.buffer).setUint32(0,mp4,true);
+  bytes.set(header,4);
+  return invoke("finish_video",bytes);
 }

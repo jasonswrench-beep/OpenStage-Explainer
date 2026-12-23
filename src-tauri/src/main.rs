@@ -43,8 +43,14 @@ fn main() {
     let context = qa::isolated(context);
     let app = tauri::Builder::default()
         .manage(files::Latest::default())
+        .manage(files::stream::Transfer::default())
         .invoke_handler(tauri::generate_handler![
             files::save_video,
+            files::stream::begin_video,
+            files::stream::video_part,
+            files::stream::video_still,
+            files::stream::cancel_video,
+            files::stream::finish_video,
             files::show_export,
             files::show_companion,
             files::narrate,
@@ -93,7 +99,10 @@ fn main() {
             }
             let library = files::root(app.handle()).map_err(std::io::Error::other)?;
             #[cfg(windows)]
-            avatar_voice::set_library(&library);
+            {
+                avatar_voice::set_library(&library);
+                avatar_voice::prepare();
+            }
             let dir = library.join("projects").join("listen-01");
             fs::create_dir_all(&dir)?;
             seed(
@@ -110,4 +119,6 @@ fn main() {
     let app = app.on_page_load(qa::start);
     app.run(context)
         .expect("Could not start OpenStage Explainer");
+    #[cfg(windows)]
+    avatar_voice::shutdown();
 }

@@ -40,7 +40,8 @@ test('Reject a missing frame, duplicate timestamp or a bad final interval',()=>{
  assert.throws(()=>validateFrame(2,59),/Frame 60/);
  assert.throws(()=>frameStats(10,9,1/3),/9 of 10/);
  assert.throws(()=>frameStats(30,30,1.1),/duration/);
- assert.throws(()=>frameStats(18001,18001,600),/ten minutes/);
+ assert.equal(frameStats(21600,21600,720).frames,21600);
+ assert.throws(()=>frameStats(137000,137000,137000/30),/mix budget/);
  assert.equal(frameStats(18000,18000,600).frames,18000)
 });
 

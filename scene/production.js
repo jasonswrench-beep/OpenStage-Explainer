@@ -1,4 +1,4 @@
-import {maxMs} from "./duration.js";
+import {maxMs,maxScenes,tooMany} from "./duration.js";
 // Formatted production scripts keep one scene per visual beat.
 const divider=/^\s*[-=+:|\s]{5,}$/;
 const tableHeader=/^(?:time\s*(?:&|and|\/)\s*)?(?:visuals?|visual cues?|picture|action)\s*[|\t]\s*(?:voice\s*over(?: narration)?|narration|script)$/i;
@@ -37,7 +37,7 @@ export function productionScript(text){
   row.voice.push(voice);
  }
  if(!rows.length)throw Error('Add a narration row under the two-column header.');
- if(rows.length>90)throw Error('Use up to 90 scenes in a production script.');
+ if(rows.length>maxScenes)throw Error(tooMany);
  const beats=rows.map((r,i)=>{
   const visual=compact(r.visual.join(' ')),narration=compact(r.voice.join(' '));
   if(!narration)throw Error('Add narration for visual cue '+(i+1)+'.');

@@ -1,3 +1,4 @@
+import {maxScenes,tooMany} from './duration.js';
 import {plan} from './lesson.js';
 import {arrange} from './starters.js';
 import {design} from './design.js';
@@ -23,7 +24,7 @@ export function dialogue(source,columns,timed){
   const rows=plan(visual+'|'+match[2].replaceAll('|',' '),true).cards;
   if(timed&&rows.length!==1)throw Error('Subtitle '+(i+1)+' must fit one scene. Shorten the line or turn off subtitle timing.');
   for(const row of rows){cards.push(row);roles.push(role)}
-  if(cards.length>90)throw Error('Use at most 90 dialogue scenes.')
+  if(cards.length>maxScenes)throw Error(tooMany)
  }
  if(!cards.length)throw Error('Enter one line per speaker.');
  cards.forEach((c,i)=>{

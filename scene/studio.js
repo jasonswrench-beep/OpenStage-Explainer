@@ -1,6 +1,6 @@
-import {lessonClock,sceneTarget,replaceScene} from "./sceneTiming.js";
+import {lessonClock,sceneTarget,replaceScene,sceneAt} from "./sceneTiming.js";
 import {recentDetails,renderRecovery} from "./recovery.js";
-import {maxSeconds,maxMs,maxScenes,withinDuration,tooLong,checkedSampleCount} from "./duration.js";
+import {maxSeconds,maxMs,maxScenes,maxScript,maxPortable,maxManifest,withinDuration,tooLong,tooMany,checkedSampleCount} from "./duration.js";
 import {installNavigation,markCurrent,labelScene,focusScript,focusControl} from './firstUse.js';
 import {chooseStartingCast} from './startCast.js';
 import {kokoro,preferredReader,previewLine,readerGroups,readerLabel} from './voiceChoices.js';
@@ -19,8 +19,13 @@ import {encoderPreference} from "./encoder.js";
 import {illustrate} from "./illustrate.js";
 import {clock} from "./clock.js";
 import {fresh,plan,edit,headline,picture,icons,rebuild,timing,groups,                                } from "./lesson.js";
+import {renderImages} from "./materials.js";
+import {installMaterials} from "./materialPanel.js";
+import {activityMeter} from "./progress.js";
 import {save,invoke,encode,rate,decode,inspectExport} from "./export.js";
-import {mix,take,attach,wave,estimate,storeAudio} from "./audio.js";
+import {pronunciationRules,retakeReadings} from "./pronunciation.js";
+import {installPronunciations} from "./pronunciationPanel.js";
+import {take,attach,wave,estimate,storeAudio} from "./audio.js";
 import {validMotionLibrary,loadMotion,validBrand,validMedia,mediaData,mount,supported,story,pictureReady,pictures,addCue} from "./director.js";
                                        
 
@@ -67,7 +72,7 @@ function lock(yes        ){
   busy=yes;menuRoot.inert=yes;btn("redo").disabled=yes||!redo.length;el("side").inert=yes;el("sceneRail").inert=yes;
   for(const id of ["animatedExample","peopleExample","filmExample","walkExample","bringAudio","bringScript","clearTrack","replaceText","appendText","discardText","resetCuts"])btn(id).disabled=yes;
   el("cutList").inert=yes;input("lessonCollection").disabled=yes;el("editableExamples").inert=yes;
-  for(const id of ["make","try","mode","import","copy","aspect","motion","fade","back","undo","previous","change","up","down","listen","save","name","style","script","columns","burn","speakerLabels"])
+  for(const id of ["make","try","mode","lessonReadings","import","copy","aspect","motion","fade","back","undo","previous","change","up","down","listen","save","name","style","script","columns","burn","speakerLabels"])
     (el(id)                    ).disabled=yes;
   input("lessonDraftTitle").disabled=yes;el("lessonTemplates").inert=yes;refreshGuide();
   el("startDesign").inert=yes;el("initialCast").inert=yes;el("narration").inert=yes;el("starters").inert=yes;el("recent").inert=yes;el("advanced").inert=yes;
@@ -149,14 +154,19 @@ function draw(ms=playhead.read()){
   renderer(ctx,ms,cc);
   input("seek").value=String(ms);
   el("now").textContent=clock(ms);
-  const selected=Math.max(0,times.findLastIndex(t=>Math.round(t)<=Math.round(ms)));
+  const selected=sceneAt(times,ms);
   if(project.cards[selected])syncStage(project.cards[selected],selected,ms-(times[selected]||0));
   if(selected!==current){
+    const previous=current,items=el("steps").children;
     current=selected;
-    const items=el("steps").children;
-    for(let i=0;i<items.length;i++)items[i].setAttribute("aria-current",String(i===selected));
-    Array.from(el("timeline").children).forEach((part,i)=>part.setAttribute("aria-current",String(i===current)));
-    markCurrent(items,el("timeline").children,current);
+    const parts=el("timeline").children;
+    markCurrent(items,parts,current,previous);
+    const part=parts[current],rail=el("timeline");
+    if(part&&rail.clientWidth){
+      const x=part.getBoundingClientRect(),view=rail.getBoundingClientRect();
+      if(x.left<view.left||x.right>view.right)rail.scrollLeft+=x.left-view.left-(view.width-x.width)/2;
+    }
+    if(document.activeElement!==el("sceneNumber"))input("sceneNumber").value=String(current+1);
     const row=items[current]               ;
     if(row){
       const box=el("steps"), r=row.getBoundingClientRect(),b=box.getBoundingClientRect();
@@ -168,6 +178,12 @@ function draw(ms=playhead.read()){
 }
 function jump(ms){stopAt=Infinity;playhead.seek(ms)}
 function select(i       ){voice.pause();jump(times[i]||0)}
+el("sceneJump").onsubmit=event=>{
+  event.preventDefault();
+  const number=input("sceneNumber").valueAsNumber;
+  if(busy||!Number.isInteger(number)||number<1||number>times.length)return;
+  select(number-1);focusControl("current");
+};
 function tick(){
   if(playhead.read()>=stopAt){voice.pause();jump(Math.max(0,stopAt-50));return}
   draw();if(!voice.paused)raf=requestAnimationFrame(tick);
@@ -186,18 +202,23 @@ document.onkeydown=e=>{
   if(e.code==="Space"&&!el("edit").hidden&&!dialog.open&&e.target===document.body&&!e.repeat){e.preventDefault();btn("play").click()}
 };
 function audioBuffer(p        ,music=loadedMusic?.take===p.soundtrack?.take?loadedMusic?.data:undefined){
-  checkedSampleCount(p.cards,clips,rate);
-  const sections=p.cards.map(c=>{
-    const data=clips.get(c.take ) ;
+  const length=checkedSampleCount(p.cards,clips,rate);
+  const out=new AudioBuffer({numberOfChannels:1,length,sampleRate:rate});
+  const samples=out.getChannelData(0),regions=[];
+  let offset=0;
+  // Mix into the final buffer once, including the silence for pauses.
+  for(const c of p.cards){
+    const data=clips.get(c.take);
+    const count=data.length+Math.round((c.hold||0)*rate/1000);
+    const region=samples.subarray(offset,offset+count);
     const gain=(c.gain??1)*(p.evenNarration?narrationScale(data,rate):1);
-    if(!c.chime&&!c.hold&&gain===1)return data;
-    const out=new Float32Array(data.length+Math.round((c.hold||0)*rate/1000));
-    for(let i=0;i<data.length;i++)out[i]=Math.max(-1,Math.min(1,data[i]*gain));
-    return addCue(out,c,rate);
-  });
-  const out=mix(sections);
-  if(music&&p.soundtrack)addSoundtrack(out.getChannelData(0),music,p.soundtrack,
-    sections.map((section,i)=>({samples:section.length,muted:!!p.cards[i].musicMuted})),rate);
+    if(gain===1)region.set(data);
+    else for(let i=0;i<data.length;i++)region[i]=Math.max(-1,Math.min(1,data[i]*gain));
+    if(c.chime)addCue(region,c,rate);
+    regions.push({samples:count,muted:!!c.musicMuted});
+    offset+=count;
+  }
+  if(music&&p.soundtrack)addSoundtrack(samples,music,p.soundtrack,regions,rate);
   return out;
 }
 function display(p        ,index       ){
@@ -207,6 +228,9 @@ function display(p        ,index       ){
   el("notes").hidden=!p.notes.length;el("notes").querySelector("p") .textContent=p.notes.join(" · ");
   input("name").value=p.title;input("style").value=p.style;
   el("sceneCount").textContent=p.cards.length+" total";
+  el("sceneJump").hidden=p.cards.length<8;
+  input("sceneNumber").max=String(p.cards.length);
+  input("sceneNumber").value=String(index+1);
   el("total").textContent=clock(combined.duration*1000);
   input("seek").max=String(combined.duration*1000);
   el("steps").replaceChildren();el("timeline").replaceChildren();
@@ -221,25 +245,34 @@ function display(p        ,index       ){
   stopAt=Infinity;playhead.load(combined.getChannelData(0),times[index]||0);
   btn("play").textContent="Play";
 }
-async function loadTake(c     ){
+async function loadTake(c,repeated){
   const art=mediaData(project,c);if(art)await pictureReady(art);
   if(c.take&&clips.has(c.take)&&c.ms!==undefined&&Math.abs(clips.get(c.take) .length-c.ms*rate/1000)<1)return;
-  const data=await take(project.id,c);
-  clips.set(c.take ,data);
+  const key=!c.take&&repeated?JSON.stringify([c.text,c.voiceId,c.pace??1]):undefined;
+  if(key&&repeated.has(key)){
+    const {take:recording,ms,speechMs,marks}=repeated.get(key);
+    Object.assign(c,{take:recording,ms,speechMs,marks:marks.slice(),origin:"device"});return;
+  }
+  const data=await take(project.id,c,undefined,project.pronunciations);
+  clips.set(c.take,data);
+  if(key)repeated.set(key,c);
 }
+const meter=activityMeter(el);
 function action(){
-  lock(true);voice.pause();el("cancel").hidden=false;
+  lock(true);voice.pause();meter.start();el("cancel").hidden=false;btn("cancel").disabled=false;
   const control=new AbortController();
   focusControl("cancel");
-  btn("cancel").onclick=()=>{control.abort();status("Stopping…")};
+  btn("cancel").onclick=()=>{control.abort();btn("cancel").disabled=true;status("Stopping after the current step…")};
   return control;
 }
-function finish(after){el("cancel").hidden=true;lock(false);
+function finish(after){meter.stop();el("cancel").hidden=true;lock(false);
  if(after)after();else if(el("edit").hidden)focusScript();else focusControl("play");
 }
 async function prepare(index=0,generate=false){
   const abort=action();
+  let scene=0;
   try{
+    status(generate?"Preparing your lesson…":"Opening your lesson…");
     await prepareCast(project);
     await loadMotion(project);
     await loadSoundtrack(project);
@@ -247,18 +280,33 @@ async function prepare(index=0,generate=false){
     abort.signal.throwIfAborted();
     if(generate)await checkpoint();
     let samples=0;
+    // Reuse only identical lines within one run. Explicit retakes always
+    // reach the selected voice, even after a changed pronunciation.
+    const repeated=generate?new Map():null;
     for(const [i,c] of project.cards.entries()){
-      abort.signal.throwIfAborted();status(i===0&&!c.take&&kokoro(c.voiceId)?"Loading Kokoro on this computer. The first reading can take up to a minute.":"Preparing scene "+(i+1)+" of "+project.cards.length+"…");
-      await loadTake(c);abort.signal.throwIfAborted();
+      abort.signal.throwIfAborted();scene=i+1;
+      const activity=generate?"Narration":"Loading scenes";
+      meter.progress(activity,i,project.cards.length);
+      const detail="Scene "+scene+" of "+project.cards.length;
+      if(i===0&&!c.take&&kokoro(c.voiceId))status(detail+" · Getting Kokoro ready on this computer…");
+      else if(i<3||i%5===0||i===project.cards.length-1)
+        status(detail+(generate&&i>0?" · Play the first scene while the others are prepared.":" · Preparing…"));
+      await loadTake(c,repeated);abort.signal.throwIfAborted();
+      if(i%32===31)await new Promise(resolve=>setTimeout(resolve,0));
+      meter.progress(activity,i+1,project.cards.length);
       samples+=clips.get(c.take).length+Math.round((c.hold||0)*rate/1000);
       if(samples>rate*maxSeconds)throw Error(tooLong);
       if(i===0&&generate)display({...project,cards:[c],captions:[],assets:{}},0);
     }
+    scene=0;
+    abort.signal.throwIfAborted();
     if(generate)await checkpoint();
     display(project,index);status("Ready to play. Choose a scene to change its words or picture.");
   }catch(e){
     voice.pause();el("home").hidden=false;el("edit").hidden=true;
-    if(abort.signal.aborted)status("Stopped. Your script is still here.");else report(e);
+    if(abort.signal.aborted)status("Stopped. Your script is still here.");
+    else if(scene)status("Scene "+scene+" · "+(e.message??String(e))+" Your script is still here.",true);
+    else report(e);
   }finally{finish()}
 }
 wire("make",async()=>{
@@ -269,9 +317,10 @@ wire("make",async()=>{
   if(!input("reader").value)throw Error("Choose an available voice before making a new lesson.");
   stopVoiceSample();
   const source=script.value;
+  if(source.length>maxScript)throw Error("Split the script into parts of 128,000 characters or fewer. Your text is still here.");
   const result=buildPairedDraft()??(namedMode()?dialogue(source,input("columns").checked,false):plan(source,input("columns").checked));
   designNewLesson(result.cards,result);applyPairedSpeakers(result.cards);for(const card of result.cards)assignReader(card);
-  if(project.cards.length)project=Object.assign(fresh(),{collection:project.collection,castAssignments:project.castAssignments});
+  if(project.cards.length)project=Object.assign(fresh(),{collection:project.collection,castAssignments:project.castAssignments,pronunciations:project.pronunciations});
   Object.assign(project,result,{source,draft:source,columns:input("columns").checked});
   if(!project.title.trim())project.title=groups(result.cards[0].text,40,6)[0];
   if(project.columns&&!input("lessonDraftTitle").value.trim())project.title=result.cards[0].heading;
@@ -354,7 +403,7 @@ async function trial(){
       throw Error("Select an installed voice under Voice, speed and captions to read the new words.");
     if(!candidate.take){delete candidate.turns;delete candidate.lipKeys}
     preview=undefined;
-    preview=candidate.take?clips.get(candidate.take):await take(project.id,candidate);
+    preview=candidate.take?clips.get(candidate.take):await take(project.id,candidate,undefined,project.pronunciations);
   }
   candidate.heading=input("heading").value.trim()||candidate.heading;
   candidate.art=input("art").value        ;
@@ -378,29 +427,60 @@ for(const id of ["apply","testVoice"])wire(id,async()=>{
 function resultLine(text       ){
   el("resultLine").textContent=text;el("resultLine").hidden=!text;
 }
-wire("startExport",async()=>{
-  if(busy||!exportDialog.open||btn("startExport").disabled)return;
+function showSavedResult(text,movie=false){
+  el("saved").hidden=false;
+  el("open").hidden=!movie;
+  const checker=el("checkExport");
+  if(checker)checker.hidden=!movie;
+  resultLine(text);
+}
+wire("startExport",()=>exportLesson(false));
+async function exportLesson(materialsOnly){
+  if(busy||!exportDialog.open||btn(materialsOnly?"saveMaterials":"startExport").disabled)return;
+  const extras=materials.read();if(!extras)return;
   const {profile,renderProject,burn,resources,bundle,includeSource}=outputSettings();
   exportDialog.close();
-  const abort=action();el("cancel").hidden=true;let exported=false;
+  const abort=action();let exported=false,movie;
   try{
-    if(!await invoke         ("choose_output",{movie:true,title:project.title,bundle})){
+    status(materialsOnly?"Preparing teaching files…":"Preparing to export…");
+    if(!await invoke("choose_output",{movie:!materialsOnly,title:project.title,bundle:!materialsOnly&&bundle})){
       status("Export canceled.");return;
     }
     resultLine("");el("saved").hidden=true;
-    if(dirty||includeSource)await checkpoint();
-    el("cancel").hidden=false;focusControl("cancel");
-    const audio=audioBuffer(project);
+    if(dirty||(!materialsOnly&&includeSource))await checkpoint();
     await prepareCast(renderProject);
     abort.signal.throwIfAborted();
-    const movie=await encode(
-      story(renderProject,()=>false,clips),audio,burn,abort.signal,n=>status("Exporting video… "+n+"%"),profile.aspect,()=>status("Hardware encoding stopped. Restarting with software."),profile);
-    el("cancel").hidden=true;status(bundle?"Writing the lesson ZIP…":"Writing the movie and captions…");
-    const dir=await save(movie,project.title,project.captions,accessibleTranscript(project),{...teachingExports(project,resources),bundle,durationMs:Math.round(audio.duration*1000),sourceProject:includeSource?{id:project.id,revision:project.revision}:undefined});
-    resultLine((bundle?"Lesson ZIP exported to ":"Video exported to ")+dir);exported=true;status("");
-  }catch(e){if(abort.signal.aborted)status("Export canceled. Your project is safe.");else report(e)}
-  finally{await invoke("forget_output").catch(()=>{});finish(()=>focusControl(exported?"exportResult":"save"))}
-});
+    const audio=materialsOnly?null:audioBuffer(project);
+    let announced=-1;
+    movie=materialsOnly?await invoke("begin_video"):await encode(
+      story(renderProject,()=>false,clips),audio,burn,abort.signal,(percent,frames,count)=>{
+        meter.progress("Video frames",frames,count);
+        const step=Math.floor(percent/5)*5;
+        if(step!==announced){announced=step;status("Exporting video… "+step+"%")}
+      },profile.aspect,()=>{announced=-1;status("Hardware encoding stopped. Restarting with software.")},profile);
+    if(extras.posterScene||extras.sceneImages.length){
+      await renderImages({movie,settings:extras,profile,project,times,
+        paint:story({...renderProject,motion:"still"},()=>true,clips),invoke,signal:abort.signal,
+        progress:(i,n)=>{meter.progress("Scene images",i,n);status("Drawing image "+(i+1)+" of "+n+"…")}});
+    }
+    abort.signal.throwIfAborted();
+    el("cancel").hidden=true;meter.progress("Saving files",0,0);
+    status(materialsOnly?"Saving teaching files…":bundle?"Writing the lesson ZIP…":"Writing the movie and captions…");
+    const dir=await save(movie,project.title,materialsOnly?[]:project.captions,materialsOnly?"":accessibleTranscript(project),
+      materialsOnly?{...extras,materialsOnly:true}:{...teachingExports(project,resources),...extras,bundle,
+      durationMs:Math.round(audio.duration*1000),sourceProject:includeSource?{id:project.id,revision:project.revision}:undefined});
+    movie=undefined;
+    const message=materialsOnly?"Teaching files saved to ":bundle?"Lesson ZIP exported to ":"Video exported to ";
+    showSavedResult(message+dir,!materialsOnly&&!bundle);
+    exported=true;status("");
+  }catch(e){
+    if(abort.signal.aborted)status("Export canceled. Your project is safe.");
+    else report(e);
+  }finally{
+    if(movie!==undefined)await invoke("cancel_video",{id:movie}).catch(()=>{});
+    await invoke("forget_output").catch(()=>{});finish(()=>focusControl(exported?"exportResult":"save"))
+  }
+}
 wire("open",()=>invoke("show_export",{movie:true}));
 wire("folder",()=>invoke("show_export",{movie:false}));
 let graphic                 ;
@@ -466,8 +546,7 @@ wire("copy",async()=>{
     resultLine("");el("saved").hidden=true;
     if(dirty)await checkpoint();
     const path=await invoke        ("portable_copy",{project:project.id});
-    el("saved").hidden=false;el("open").hidden=true;
-    resultLine("Editable project saved to "+path);status("");
+    showSavedResult("Editable project saved to "+path);status("");
   }finally{await invoke("forget_output").catch(()=>{});lock(false);focusControl("copy")}
 });
 wire("import",()=>{if(track||pendingText){notice("Finish or remove your import before opening a project.",true);return}input("file").click()});
@@ -476,7 +555,7 @@ input("file").onchange=async()=>{
   if(!f||busy||track||pendingText)return;
   lock(true);
   try{
-    if(f.size>160_000_000)throw Error("Choose a project up to 160 MB.");
+    if(f.size>maxPortable)throw Error("Choose a project up to 512 MiB.");
     if(dirty)await checkpoint();
     const loaded=await invoke         ("import_copy",new Uint8Array(await f.arrayBuffer()));
     validate(loaded);
@@ -485,6 +564,7 @@ input("file").onchange=async()=>{
   }catch(e){report(e)}finally{lock(false)}
 };
 function validate(p        ) {
+  pronunciationRules(p.pronunciations);
   validateBackgrounds(p);
   if(Array.isArray(p.cards)&&p.cards.every(c=>c&&Number.isFinite(c.ms)&&c.ms>=0)&&!withinDuration(p.cards.reduce((total,c)=>total+c.ms+(c.hold??0),0)))throw Error(tooLong);
   if(!Array.isArray(p.cards)||!validCharacterStyle(p.characterStyle)||!validCollection(p.collection)||!validCastAssignments(p.castAssignments)||!validTemplateScenes(p.draftLayout)||!validCaptionDisplay(p.captionDisplay)||!validSoundtrack(p.soundtrack)||(p.evenNarration!==undefined&&typeof p.evenNarration!=="boolean")||!validMotionLibrary(p)||(p.speakerLabels!==undefined&&typeof p.speakerLabels!=="boolean")||!validMedia(p.media)||!validBrand(p.brand)||(p.brand?.logoId&&!p.media?.some(x=>x.id===p.brand?.logoId))||!validShelf(p.setups,p.castList)||p.version!==1||p.cards.length>maxScenes||!Array.isArray(p.notes)||typeof p.draft!=="string"||typeof p.title!=="string"||
@@ -667,10 +747,10 @@ let auditionRequest=0;
 function stopVoiceSample(){auditionRequest++;audition.pause()}
 function updateReaderHint(){
  const main=el("reader"),id=main.value;
- el("narration").querySelector("summary").textContent="Choose a voice and speed"+
+ el("narration").querySelector("summary").textContent="Voice, speed and pronunciations"+
    (kokoro(id)?" · "+main.selectedOptions[0].text.split(" · ")[0]+" (Kokoro)":"");
  el("voiceHint").textContent=kokoro(id)?
-   "Kokoro works offline. The first narration can take up to a minute.":
+   "Kokoro works offline. The first reading may take a little longer.":
    id==="silent"?"New scripts use silent timing. Import audio or record your own voice.":
    !id?"No voices found. Import audio or open a saved lesson.":
    Array.from(main.options).some(o=>kokoro(o.value))?"Using a system voice. Choose a Kokoro voice for offline narration.":
@@ -716,6 +796,33 @@ function configureVoices(){
  });
 }
 const readersReady=configureVoices();
+installPronunciations({
+  project:()=>project,current:()=>current,ready:readersReady,
+  pause:()=>{voice.pause();stopVoiceSample()},
+  speak:(text,voiceId)=>invoke("narrate",{text,voiceId,pace:1}),
+  async save(rules,editing,signal,progress){
+    if(busy)throw Error("Wait for the current task to finish.");
+    if(JSON.stringify(project.pronunciations??[])===JSON.stringify(rules))return;
+    if(!editing){
+      checkProjectSize({...project,pronunciations:rules});
+      project.pronunciations=rules;soon();status("Pronunciations saved for this lesson.");return;
+    }
+    const owner=project.id,index=current;
+    lock(true);
+    try{
+      const update=await retakeReadings(project,rules,{
+        signal,progress,available:availableVoice,
+        read:(card,readings)=>take(owner,card,undefined,readings)
+      });
+      const next={...project,cards:update.cards,pronunciations:rules};
+      validate(next);checkProjectSize(next);
+      signal.throwIfAborted();
+      for(const [key,data] of update.audio)clips.set(key,data);
+      commitScenes(next.cards,index,update.count?"Updated narration in "+update.count+" scene"+(update.count===1?"":"s")+". Undo is available.":"Pronunciations saved. Undo is available.");
+      project.pronunciations=rules;
+    }finally{lock(false)}
+  }
+});
 function sceneSettings(c     ){
  const select=el                   ("sceneReader");
  select.querySelector("[data-missing]")?.remove();
@@ -808,7 +915,7 @@ function showNarrationDraft(data                    ){
  updateNarrationDraftButtons()
 }
 function usableDraftCuts(points         ,length       )        {
- try{checkCuts(points,length,rate);return points.length>=2&&points.length<=91}
+ try{checkCuts(points,length,rate);return points.length>=2&&points.length<=maxScenes+1}
  catch{return false}
 }
 function usableDraftMatch(match                          ,plan                         ,length       )                         {
@@ -830,6 +937,7 @@ async function installNarrationDraft(){
   const snapshot                    ={
    version:1,savedAt:Date.now(),title:input("lessonDraftTitle").value,script:script.value,columns:input("columns").checked,
    design:startDesign.value,initialCast:startCast.value(),collection:project.collection,layout:structuredClone(project.draftLayout),cast:structuredClone(project.castAssignments),
+   pronunciations:structuredClone(project.pronunciations),
    track,trackTitle,trackLabel:el("trackName").textContent??"",
    cues:structuredClone(timed),followCues:input("followCues").checked,
    cuts:length&&usableDraftCuts(cuts,length)?cuts.slice():[],pins:[...pins],
@@ -852,8 +960,9 @@ async function installNarrationDraft(){
       typeof saved.title!=="string"||!validCollection(saved.collection)||!validTemplateScenes(saved.layout)||!validCastAssignments(saved.cast)||
       saved.track!==undefined&&(!(saved.track instanceof Float32Array)||saved.track.length<rate*.099||saved.track.length>rate*maxSeconds))
     throw Error("The saved draft could not be opened.");
+   const pronunciations=pronunciationRules(saved.pronunciations);
    if(dirty)await checkpoint();
-   discardImport();dirty=false;project=fresh();undo=[];redo=[];clips.clear();
+   discardImport();dirty=false;project=fresh();project.pronunciations=pronunciations;undo=[];redo=[];clips.clear();
    project.draft=saved.script;project.title=saved.title;project.columns=!!saved.columns;
    project.collection=saved.collection;project.draftLayout=saved.layout;project.castAssignments=saved.cast;
    loadDraftFields(project);loadStartDesigns();showCollection();
@@ -1182,8 +1291,8 @@ async function pickFile(kind                 ,file     ){
   try{
     if(kind==="script"){
       const docx=/\.docx$/i.test(file.name);
-      if(!/\.(docx|txt|tsv|srt|vtt)$/i.test(file.name)||file.size>(docx?16000000:500000))
-        throw Error("Choose a DOCX up to 16 MB or a text or subtitle file up to 500 KB.");
+      if(!/\.(docx|txt|tsv|srt|vtt)$/i.test(file.name)||file.size>(docx?16000000:4_000_000))
+        throw Error("Choose a DOCX up to 16 MB or a text or subtitle file up to 4 MB.");
       const bytes=await file.arrayBuffer();
       const raw=docx?wordText(await invoke        ("word_body",new Uint8Array(bytes))):textBytes(bytes);
       const parsed=/\.(vtt|srt)$/i.test(file.name)?parseCaptions(raw):[];
@@ -1195,9 +1304,10 @@ async function pickFile(kind                 ,file     ){
         el("reviewScript").hidden=false;notice("Keep your existing words or replace them with this script.");
       }else applyText(false);
     }else{
-      if(!/\.(mp3|m4a|wav)$/i.test(file.name)||file.size>64000000)throw Error("Choose a WAV, MP3 or M4A up to 64 MB.");
+      if(!/\.(mp3|m4a|wav)$/i.test(file.name)||file.size>maxPortable)throw Error("Choose a WAV, MP3 or M4A up to 512 MiB.");
       const buffer=await decode(await file.arrayBuffer()).catch(()=>{throw Error("This recording could not be decoded. Try a WAV file.")});
-      if(buffer.duration<.1||buffer.duration>maxSeconds)throw Error("Use a recording between 0.1 seconds and ten minutes.");
+      if(buffer.duration<.1)throw Error("Use a recording at least 0.1 seconds long.");
+      if(buffer.duration>maxSeconds)throw Error(tooLong);
       const mono=new Float32Array(buffer.length);
       for(let ch=0;ch<buffer.numberOfChannels;ch++){
         const data=buffer.getChannelData(ch);
@@ -1234,12 +1344,13 @@ async function createRecording(pcm             ){
   const abort=action();monitor.pause();audition.pause();
   try{
     if(dirty)await checkpoint();
-    const next=Object.assign(fresh(),result,{id:old.cards.length?fresh().id:old.id,revision:old.cards.length?0:old.revision},{title:input("lessonDraftTitle").value.trim()||trackTitle,source:script.value,draft:script.value,columns:input("columns").checked,draftLayout:old.draftLayout,collection:old.collection,castAssignments:old.castAssignments});
+    const next=Object.assign(fresh(),result,{id:old.cards.length?fresh().id:old.id,revision:old.cards.length?0:old.revision},{title:input("lessonDraftTitle").value.trim()||trackTitle,source:script.value,draft:script.value,columns:input("columns").checked,draftLayout:old.draftLayout,collection:old.collection,castAssignments:old.castAssignments,pronunciations:old.pronunciations});
     designNewLesson(next.cards,next);applyPairedSpeakers(next.cards);const imported=new Map                     ();
     for(const item of next.media||[])await pictureReady(item.data);
     for(const [i,card] of next.cards.entries()){
       abort.signal.throwIfAborted();
-      notice("Preparing recording · scene "+(i+1)+" of "+next.cards.length);
+      meter.progress("Recording scenes",i,next.cards.length);
+      if(i<2||i%5===0||i===next.cards.length-1)status("Preparing recording · scene "+(i+1)+" of "+next.cards.length);
       card.origin="import";card.continuous=true;
       const clip=await take(next.id,card,wave(pcm.subarray(boundaries[i],boundaries[i+1])));
       if(usingCues()){
@@ -1250,14 +1361,15 @@ async function createRecording(pcm             ){
         const starts=matchedMarks(matching.wordStarts[i],boundaries[i]*1000/rate,boundaries[i+1]*1000/rate);
         if(starts){card.alignment={take:card.take ,text:card.text,starts};card.marks=starts}
       }
-      imported.set(card.take ,clip);
+      imported.set(card.take,clip);
+      meter.progress("Recording scenes",i+1,next.cards.length);
     }
     abort.signal.throwIfAborted();
     project=next;await checkpoint();clips=imported;undo=[];redo=[];btn("redo").disabled=true;
     display(next,0);discardImport();clearTiming();status("Ready with your own narration.");
   }catch(e){
     project=old;el("home").hidden=false;el("edit").hidden=true;
-    notice(abort.signal.aborted?"Stopped. Your recording and script are still here.":String(e),!abort.signal.aborted);
+    status(abort.signal.aborted?"Stopped. Your recording and script are still here.":(e.message??String(e)),!abort.signal.aborted);
   }finally{finish()}
 }
 
@@ -1500,8 +1612,8 @@ function installPairedPlanner(){
   if(!source||!track||!f||busy||activeSync)return;
   const inputTrack=track;
   try{
-   if(!/\.(srt|vtt)$/i.test(f.name)||f.size>500000)throw Error("Choose a timed SRT or VTT file up to 500 KB.");
-   const cues=parseCaptions(textBytes(await f.arrayBuffer()),1500,1);
+   if(!/\.(srt|vtt)$/i.test(f.name)||f.size>4_000_000)throw Error("Choose a timed SRT or VTT file up to 4 MB.");
+   const cues=parseCaptions(textBytes(await f.arrayBuffer()),maxScenes*4,1);
    if(track!==inputTrack||pairedInfo()!==source||activeSync)return;
    const sync=matchTranscript(source,cues,Math.round(inputTrack.length*1000/rate));
    localMatch=undefined;pairedMatch=sync;el("pairedFileNote").textContent=f.name+" aligned to the script.";updateTiming()
@@ -1685,6 +1797,8 @@ input("lessonDraftTitle").oninput=()=>{
  soon();
 };
 const exportDialog=el                   ("exportOptions");
+const materials=installMaterials({get:el,project:()=>project,current:()=>current,
+  preview:previewExport,save:()=>exportLesson(true).catch(report)});
 let encoderCheck=0;
 async function refreshEncoderReadiness(){
  const ticket=++encoderCheck,button=btn("startExport"),message=el("encoderReadiness");
@@ -1709,7 +1823,9 @@ function previewExport(){
  const factor=480/Math.max(profile.width,profile.height);
  canvas.width=Math.round(profile.width*factor);canvas.height=Math.round(profile.height*factor);
  const context=canvas.getContext("2d");
- if(context)story(renderProject,()=>true,clips)(context,playhead.read(),burn);
+ const poster=materials.posterTime(times);
+ canvas.setAttribute("aria-label",poster===undefined?"Video framing preview":"Poster preview for scene "+input("posterScene").value);
+ if(context)story(poster===undefined?renderProject:{...renderProject,motion:"still"},()=>true,clips)(context,poster??playhead.read(),poster===undefined&&burn);
  el("exportResolution").textContent=profile.width+" × "+profile.height+" · 30 fps · MP4";
  const issues=pilotReview(renderProject,clips).map((scene,i)=>({i,...scene})).filter(scene=>scene.flags.length);
  const affected=issues.length;
@@ -1732,7 +1848,7 @@ wire("save",()=>{
  input("exportBurn").checked=input("burn").checked;
  input("exportReduced").checked=project.motion==="still";
  input("exportSource").checked=false;
- packageOptions();
+ materials.reset();packageOptions();
  el                    ("exportChecks").open=false;
  previewExport();
  exportDialog.showModal();
@@ -1749,10 +1865,12 @@ function packageOptions(){
  el("exportPlayerChoice").hidden=bundled;
  if(!bundled)input("exportSource").checked=false;
  el("packageHelp").textContent=bundled?
-  "The ZIP includes the video, captions, transcript, and offline player. Extract it before opening the player.":
-  "Includes SRT, WebVTT, and a text transcript.";
+  (input("exportSource").checked?
+   "Editable ZIP includes the video, captions, transcript, offline player, project, original media and recordings. Share it with collaborators.":
+   "Learner ZIP includes the video, captions, transcript and offline player. It leaves out the project and source recordings. Extract the ZIP before opening lesson.html."):
+  "Your folder includes the MP4, SRT and WebVTT captions, a text transcript and any extras you selected.";
 }
-input("exportBundle").onchange=packageOptions;
+input("exportBundle").onchange=input("exportSource").onchange=packageOptions;
 packageOptions();
 const chaptersDialog=el                   ("chaptersDialog");
 btn("openChapters").onclick=()=>{
@@ -2002,7 +2120,7 @@ async function updateMotion(next        ,message       ){
  renderer=story(project,()=>voice.paused,clips);draw();soon();feedback(message);
 }
 function checkProjectSize(next        ){
- if(new TextEncoder().encode(JSON.stringify(next)).length>3800000)
+ if(new TextEncoder().encode(JSON.stringify(next)).length>maxManifest-200000)
   throw Error("This project is too large to save. Remove unused artwork or animation clips first.");
 }
 motionPanel({
@@ -2059,7 +2177,8 @@ function ask(title       ,intro       ,apply       ,render                      
  form.showModal();form.querySelector             ("input,textarea,select")?.focus()
 }
 function commitScenes(cards       ,index       ,message       ){
- if(!cards.length||cards.length>90)throw Error("Keep between 1 and 90 scenes.");
+ if(!cards.length)throw Error("Keep at least one scene.");
+ if(cards.length>maxScenes)throw Error(tooMany);
  if(!withinDuration(cards.reduce((n,c)=>n+(c.ms||0)+(c.hold||0),0)))throw Error(tooLong);
  if(cards.reduce((n,c)=>n+(c.image?.length||0),0)>3000000)throw Error("This change would exceed the picture limit.");
  checkProjectSize({...project,cards});
@@ -2110,8 +2229,8 @@ wire("pasteSceneAcross",async()=>{
  card.chapter=copied.card.chapter;
  const index=current+1,cards=project.cards.slice();
  cards.splice(index,0,card);
- if(cards.length>maxScenes||!withinDuration(cards.reduce((n,c)=>n+(c.ms||0)+(c.hold||0),0)))
-  throw Error("There is room for up to 90 scenes or ten minutes in this lesson.");
+ if(cards.length>maxScenes)throw Error(tooMany);
+ if(!withinDuration(cards.reduce((n,c)=>n+(c.ms||0)+(c.hold||0),0)))throw Error(tooLong);
  if(cards.reduce((n,c)=>n+(c.image?.length||0),0)>3000000)
   throw Error("There is no room for this scene’s picture.");
  const {media,backgrounds}=mergePictures(card,project,copied.art),motionClips=[...project.motionClips??[]];
@@ -2190,7 +2309,7 @@ btn("createCard").onclick=()=>ask("Add a scene","Type a short line or add a sile
    const preferred=castVoice(c,current,project.castAssignments);
    c.voiceId=!voiceChoice.dataset.touched&&preferred&&availableVoice(preferred)?preferred:voiceChoice.value;c.pace=1;
   }
-  const clip=await take(project.id,c,voiceChoice.value?undefined:wave(new Float32Array(rate*4)));
+  const clip=await take(project.id,c,voiceChoice.value?undefined:wave(new Float32Array(rate*4)),project.pronunciations);
   clips.set(c.take ,clip);replaceHere(0,[c],true)
  }
 });
@@ -2763,7 +2882,7 @@ wire("applyLessonCast",async()=>{
    castNote.textContent="Preparing narration for scene "+(i+1)+"…";
    const previousMs=card.ms??0;
    card.voiceId=voiceId;delete card.take;delete card.lipKeys;delete card.cueWindow;
-   const clip=await take(owner,card);
+   const clip=await take(owner,card,undefined,project.pronunciations);
    if(card.locked&&Math.abs((card.ms??0)-previousMs)>1)throw Error("Unlock the timing in scene "+(i+1)+" to replace its narration.");
    replacements.set(card.take ,clip);narrations++;
   }

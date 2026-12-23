@@ -2,11 +2,12 @@ use super::{file, Info};
 use std::{fs, io::Write, path::Path};
 use zip::{write::SimpleFileOptions, CompressionMethod, ZipWriter};
 
-pub(super) fn movie(dir: &Path, info: &Info, mp4: &[u8]) -> Result<(), String> {
+pub(super) fn movie(dir: &Path, info: &Info) -> Result<(), String> {
     file(&dir.join("Lesson.vtt"), info.vtt.as_bytes())?;
     file(&dir.join("Lesson.txt"), info.transcript.as_bytes())?;
     for (name, text) in [
         ("Lesson.srt", &info.srt),
+        ("Credits.txt", &info.credits),
         ("Lesson.chapters.txt", &info.chapters),
         ("Lesson.storyboard.html", &info.storyboard),
         ("Lesson.lesson.html", &info.player),
@@ -15,13 +16,14 @@ pub(super) fn movie(dir: &Path, info: &Info, mp4: &[u8]) -> Result<(), String> {
             file(&dir.join(name), body.as_bytes())?;
         }
     }
-    file(&dir.join("Lesson.mp4"), mp4)
+    Ok(())
 }
 
 pub(super) fn package(
     dir: &Path,
     info: &Info,
-    mp4: &[u8],
+    mp4: &mut fs::File,
+    images: &[(String, std::path::PathBuf)],
     source: Option<&[u8]>,
 ) -> Result<(), String> {
     let output = fs::OpenOptions::new()
@@ -68,9 +70,21 @@ pub(super) fn package(
     if let Some(text) = &info.storyboard {
         put("storyboard.html", text.as_bytes())?;
     }
-    put("lesson.mp4", mp4)?;
+    if let Some(credits) = &info.credits {
+        put("Credits.txt", credits.as_bytes())?;
+    }
     if let Some(bytes) = source {
         put("source.osexplain", bytes)?;
+    }
+    // Copy from disk with a bounded buffer. Media is already compressed.
+    let size = mp4.metadata().map_err(|e| e.to_string())?.len();
+    zip.start_file("lesson.mp4", options.large_file(size >= u32::MAX as u64))
+        .map_err(|e| e.to_string())?;
+    std::io::copy(mp4, &mut zip).map_err(|e| e.to_string())?;
+    for (name, path) in images {
+        zip.start_file(name.as_str(), options).map_err(|e| e.to_string())?;
+        let mut image = fs::File::open(path).map_err(|e| e.to_string())?;
+        std::io::copy(&mut image, &mut zip).map_err(|e| e.to_string())?;
     }
     zip.finish()
         .map_err(|e| e.to_string())?

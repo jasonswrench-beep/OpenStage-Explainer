@@ -1,5 +1,6 @@
 // Every cue is resolved from scene time. Scrubbing backwards, exporting and
 // starting a rehearsal halfway through a turn all use the same footfalls.
+import {maxMs} from './duration.js';
 import {clamp,rangeFor,visible} from './intervals.js';
 import {travel} from './travel.js';
 
@@ -10,7 +11,7 @@ export const validFacing=c=>roles.every(k=>{
   const mode=c[k+'Facing'],at=c[k+'TurnAt'],window=c[k+'Route'];
   return (mode===undefined||facings.includes(mode))&&(at===undefined||validPercent(at))&&
     (window===undefined||Array.isArray(window)&&[2,4].includes(window.length)&&
-      window.every(n=>Number.isFinite(n)&&Math.abs(n)<=600000)&&window[0]<window[1]&&
+      window.every(n=>Number.isFinite(n)&&Math.abs(n)<=maxMs)&&window[0]<window[1]&&
       (window.length===2||validPercent(window[2])&&validPercent(window[3])&&window[2]<window[3]));
 });
 const sat=u=>clamp(u,0,1);

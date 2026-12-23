@@ -66,7 +66,7 @@ function collect(list){
   const key=f.name.split('.').at(-1).toLowerCase();
   if(!Object.hasOwn(fields,key)||!f.name.includes('.')){put('pickerProblem','Choose the MP4, VTT, SRT or TXT from one export. The selection has not changed.');return}
   if(added.has(key)){put('pickerProblem','Choose one '+key.toUpperCase()+' file at a time. The selection has not changed.');return}
-  if(!f.size||key!=='mp4'&&f.size>2000000){put('pickerProblem','The '+key.toUpperCase()+' file is empty or too large. Check the export folder.');return}
+  if(!f.size||key!=='mp4'&&f.size>8000000){put('pickerProblem','The '+key.toUpperCase()+' file is empty or too large. Check the export folder.');return}
   added.set(key,f)
  }
  if(added.has('mp4')&&files.has('mp4'))files.clear();
@@ -196,7 +196,7 @@ el('run').onclick=async()=>{
   if(selection.has('srt'))srt=parseTrack(await read('srt'),'srt');
   if(vtt&&srt){compareTracks(vtt,srt);result.text.sameTracks=true}
   const track=vtt||srt;
-  if(track)validateTrack(track,600000);
+  if(track)validateTrack(track,maxMovieSeconds*1000);
   if(selection.has('txt')){
    const content=transcriptBody(await read('txt'));
    transcript=content.body;result.text.transcript=true;result.text.described=content.described;

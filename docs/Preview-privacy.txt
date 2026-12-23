@@ -11,7 +11,7 @@ scripts, voice recordings, pictures, names typed for speakers, timing and
 lesson notes. WebView2 also stores local preferences in its own profile.
 The library is separate from the setup directory. Removing the app is
 designed to leave this library and your exported work in place.
-Versions 0.95.0 through 0.95.6 share the Preview 95 library. Use
+Versions 0.95.0 through 0.96.0 share the Preview 95 library. Use
 a disposable test profile and separate backups for rollback tests.
 
 Recovery keeps up to five verified project saves per lesson. Damaged
@@ -26,7 +26,11 @@ Kokoro reads scripts locally. The Windows package includes the engine,
 ten English voices and 28 recorded samples. If the package is missing,
 the editor looks for a compatible OpenStage Avatar runtime. You can
 also select a Windows voice. The selected local engine receives the
-script. Existing recordings play without the original voice engine.
+text to speak. Kokoro can load in the background before you preview
+a script. It stays ready for about five minutes after a request.
+Existing recordings play without the original voice engine. Drafts
+and editable projects can contain the lesson's pronunciation list.
+Your captions and transcript keep the written words.
 
 Download in More voices opens the selected voice file on Hugging Face
 in your default browser. That request identifies the chosen voice.
@@ -54,8 +58,11 @@ Review the file before importing it. Recovery copies may keep it too.
 
 Save Project makes an editable .osexplain copy with lesson material and
 embedded media. A lesson ZIP can include that source file if you select
-it. Check your captions, transcript, storyboard, pictures and audio
-before sharing. Windows normally saves exports in your Videos folder
+it. Leave the editable project unchecked for learners. Check your
+captions, transcript, storyboard, pictures and audio before sharing.
+Credits.txt can contain names, sources and notes you enter. Review
+these and the selected poster and images before sending them.
+Windows normally saves exports in your Videos folder
 under OpenStage Explainer. Check the displayed location. If Windows
 redirects that folder to a sync service, the service may copy the files.
 

@@ -1,5 +1,5 @@
 param(
-    [Parameter(Mandatory)] [ValidateSet("main","restart","voice","close","coverage","angles","draftlesson","reviselesson","castlesson","castrevise","tour","locations","reopen","film","performance","roundtrip","walk","walkagain","shortfilm","endurance","continuous","retained","props","propreturn","kokoro","kokororeturn","kokorosaved")] [string]$Step,
+    [Parameter(Mandatory)] [ValidateSet("main","restart","voice","close","coverage","angles","draftlesson","reviselesson","castlesson","castrevise","tour","locations","reopen","film","performance","roundtrip","walk","walkagain","shortfilm","endurance","continuous","retained","props","propreturn","kokoro","kokororeturn","kokorosaved","speed96","readings96","readback96","materials96","materialsreturn","extended96","extendedreturn")] [string]$Step,
     [Parameter(Mandatory)] [ValidatePattern('^run-[0-9]+$')] [string]$Trial
 )
 $ErrorActionPreference="Stop"
@@ -22,6 +22,20 @@ foreach ($sample in @('Olive-cover.osexplain','Active-listening.osexplain','Look
     Copy-Item -LiteralPath (Join-Path $workspace "fixtures\$sample") -Destination $inputs -Force
 }
 if($Step -eq "tour"){Copy-Item -LiteralPath (Join-Path $workspace "qa\Location-tour.osexplain") -Destination $inputs -Force}
+if($Step -eq "speed96"){
+    Copy-Item -LiteralPath (Join-Path $workspace "dist/lesson.txt") -Destination (Join-Path $inputs "Lesson.txt") -Force
+}
+if($Step -eq "materialsreturn"){
+    $extracted=Join-Path $workspace ("qa/moved-"+$Trial.Substring(4)+"/collaborator/source.osexplain")
+    Copy-Item -LiteralPath $extracted -Destination (Join-Path $inputs "Performance.osexplain") -Force
+}
+if($Step -eq "extended96"){
+    python (Join-Path $workspace "scripts/extended-lesson.py")
+    if($LASTEXITCODE){throw "Could not create the extended narration."}
+    foreach($name in @("Extended.wav","Extended.vtt")){
+        Copy-Item -LiteralPath (Join-Path $workspace "qa/$name") -Destination $inputs -Force
+    }
+}
 if($Step -eq "continuous"){
     $test=Join-Path $workspace 'qa'
     $source=Join-Path $test 'Narration.wav'
@@ -48,7 +62,7 @@ if($Step -eq "kokoro"){
     $fixture=Join-Path $workspace "ready\Kokoro\Voice\huggingface\hub\models--hexgrad--Kokoro-82M\snapshots\f3ff3571791e39611d31c381e3a41a3af07b4987\voices\bf_lily.pt"
     Copy-Item -LiteralPath $fixture -Destination $inputs -Force
 }
-if($Step -in @("roundtrip","walkagain","propreturn","kokorosaved")){
+if($Step -in @("roundtrip","walkagain","propreturn","kokorosaved","readback96","extendedreturn")){
     $saved=@(Get-ChildItem -File -LiteralPath (Join-Path $directory "Exports\Projects") -Filter "*.osexplain")
     if($saved.Count -ne 1){throw "Run the matching first phase in this trial."}
     Copy-Item -LiteralPath $saved[0].FullName -Destination (Join-Path $inputs "Performance.osexplain")
@@ -62,9 +76,9 @@ if(!(Test-Path -LiteralPath $exe)){
 $profileBefore=$env:WEBVIEW2_USER_DATA_FOLDER
 $voiceBefore=$env:OPENSTAGE_AVATAR_RUNTIME
 try {
-    if($Step -in @("kokoro","kokororeturn")){
-        $env:OPENSTAGE_AVATAR_RUNTIME=if(Test-Path -LiteralPath (Join-Path $run "Kokoro")){$null}else{(Resolve-Path -LiteralPath (Join-Path $workspace "ready/English")).Path}
-    }elseif($Step -eq "kokorosaved"){
+    if($Step -in @("kokoro","kokororeturn","speed96","readings96")){
+        $env:OPENSTAGE_AVATAR_RUNTIME=if(Test-Path -LiteralPath (Join-Path $run "Kokoro")){$null}else{(Resolve-Path -LiteralPath (Join-Path $workspace "ready/English96")).Path}
+    }elseif($Step -in @("kokorosaved","readback96","extended96","extendedreturn","materials96","materialsreturn")){
         $env:OPENSTAGE_AVATAR_RUNTIME="no-voice-pack"
     }
     $env:WEBVIEW2_USER_DATA_FOLDER=Join-Path $run "TestWebView"
@@ -73,7 +87,7 @@ try {
     $env:OPENSTAGE_AVATAR_RUNTIME=$voiceBefore
     $env:WEBVIEW2_USER_DATA_FOLDER=$profileBefore
 }
-$end=(Get-Date).AddMinutes($(if($Step -eq "endurance"){36}else{6}))
+$end=(Get-Date).AddMinutes($(if($Step -in @("endurance","extendedreturn")){45}else{6}))
 while(!( $proc.WaitForExit(750) )){
     if(Test-Path -LiteralPath $log){
         $rows=@(Get-Content -LiteralPath $log -Encoding UTF8)

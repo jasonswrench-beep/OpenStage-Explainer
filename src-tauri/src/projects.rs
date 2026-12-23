@@ -13,11 +13,14 @@ use tauri::{
 
 static WRITER: Mutex<()> = Mutex::new(());
 
-// The editor writes a 44-byte PCM header and 44,100 mono i16 samples per
-// second. A single continuous ten-minute take needs 52,920,044 bytes.
-// Preserve the old 32 MB bound for other WAV encodings and keep the 64 MB
-// aggregate audio limit on portable projects.
-const MAX_TAKE_BYTES: usize = 44 + 600 * 44_100 * 2;
+// Same resource bounds as scene/duration.js. The decoded mix is mono f32
+// at 44.1 kHz. A continuous WAV uses a 44-byte header and i16 samples.
+pub(crate) const MAX_SCENES: usize = 4096;
+const MAX_MIX_SECONDS: usize = 768 * 1024 * 1024 / 4 / 44_100;
+const MAX_TAKE_BYTES: usize = 44 + MAX_MIX_SECONDS * 44_100 * 2;
+const MAX_AUDIO_BYTES: usize = 416 * 1024 * 1024;
+const MAX_PORTABLE: usize = 512 * 1024 * 1024;
+const MAX_MANIFEST: usize = 16 * 1024 * 1024;
 
 fn valid_take_header(wave: &[u8], size: usize) -> bool {
     if !(44..=MAX_TAKE_BYTES).contains(&size)
@@ -73,12 +76,12 @@ fn versions(dir: &Path) -> Vec<PathBuf> {
 fn unpack(p: &Path) -> Option<Value> {
     // A save contains the JSON payload as an escaped string. Even if every
     // byte needs escaping it must fit within this bound.
-    if fs::metadata(p).ok()?.len() > 24_001_024 {
+    if fs::metadata(p).ok()?.len() > 6 * MAX_MANIFEST as u64 + 1_024 {
         return None;
     }
     let envelope: Value = serde_json::from_slice(&fs::read(p).ok()?).ok()?;
     let body = envelope.get("payload")?.as_str()?;
-    if body.len() > 4_000_000
+    if body.len() > MAX_MANIFEST
         || format!("{:x}", Sha256::digest(body.as_bytes())) != envelope.get("sha256")?.as_str()?
     {
         return None;
@@ -94,9 +97,9 @@ fn unpack(p: &Path) -> Option<Value> {
 fn checkpoint(dir: &Path, data: &Value) -> Result<(), String> {
     let _lock = WRITER.lock().map_err(|_| "Another save is in progress.")?;
     let body = serde_json::to_string(data).map_err(|e| e.to_string())?;
-    if body.len() > 4_000_000
+    if body.len() > MAX_MANIFEST
         || data["version"] != 1
-        || !data["cards"].is_array()
+        || !data["cards"].as_array().is_some_and(|cards| cards.len() <= MAX_SCENES)
         || !data["source"].is_string()
     {
         return Err("Invalid project".into());
@@ -242,7 +245,8 @@ mod tests {
         ] {
             header[offset..offset + 4].copy_from_slice(&(n as u32).to_le_bytes());
         }
-        assert_eq!(MAX_TAKE_BYTES, 52_920_044);
+        assert_eq!(MAX_MIX_SECONDS, 4565);
+        assert!(MAX_TAKE_BYTES > 60 * 60 * 88_200);
         assert!(valid_take_header(&header, MAX_TAKE_BYTES));
         assert!(!valid_take_header(&header, MAX_TAKE_BYTES + 2));
         assert!(!valid_take_header(&header, MAX_TAKE_BYTES - 2));
@@ -278,7 +282,7 @@ fn assets(p: &Value) -> Result<Vec<String>, String> {
     let cards = p["cards"].as_array().ok_or("Missing scenes")?;
     if p["version"] != 1
         || cards.is_empty()
-        || cards.len() > 90
+        || cards.len() > MAX_SCENES
         || !p["source"].is_string()
         || !p["title"].is_string()
         || !p["draft"].is_string()
@@ -328,8 +332,8 @@ fn portable_bytes(dir: &Path, p: &Value) -> Result<Vec<u8>, String> {
         let rel = format!("takes/{key}.wav");
         let wav = read_audio(dir, &key)?;
         total += wav.len();
-        if total > 64_000_000 {
-            return Err("Recording verification or size check failed".into());
+        if total > MAX_AUDIO_BYTES {
+            return Err("The recordings exceed the 416 MiB project audio budget. Split this lesson.".into());
         }
         zip.start_file(rel, opt).map_err(|e| e.to_string())?;
         std::io::Write::write_all(&mut zip, &wav).map_err(|e| e.to_string())?;
@@ -344,19 +348,19 @@ fn portable_bytes(dir: &Path, p: &Value) -> Result<Vec<u8>, String> {
         std::io::Write::write_all(&mut zip, &image).map_err(|e| e.to_string())?;
     }
     let result = zip.finish().map_err(|e| e.to_string())?.into_inner();
-    if result.len() > 160_000_000 {
-        return Err("Remove unused media to keep the project under 160 MB.".into());
+    if result.len() > MAX_PORTABLE {
+        return Err("Remove unused media to keep the project under 512 MiB.".into());
     }
     Ok(result)
 }
 fn import(dir: &Path, project: &str, bytes: &[u8]) -> Result<Value, String> {
     use std::io::{Cursor, Read};
-    if bytes.len() > 160_000_000 || dir.exists() {
+    if bytes.len() > MAX_PORTABLE || dir.exists() {
         return Err("Choose a new project or smaller file.".into());
     }
     let mut zip =
         zip::ZipArchive::new(Cursor::new(bytes)).map_err(|_| "This is not a portable lesson.")?;
-    if zip.len() > 124 {
+    if zip.len() > MAX_SCENES + 34 {
         return Err("Too many assets".into());
     }
     let names = zip
@@ -378,7 +382,7 @@ fn import(dir: &Path, project: &str, bytes: &[u8]) -> Result<Value, String> {
         }
         Ok(data)
     };
-    let mut data: Value = serde_json::from_slice(&read("project.json", 4_000_000)?)
+    let mut data: Value = serde_json::from_slice(&read("project.json", MAX_MANIFEST as u64)?)
         .map_err(|_| "Invalid manifest")?;
     let keys = assets(&data)?;
     let photos = backgrounds::import_names(&names, &data)?;
@@ -392,7 +396,7 @@ fn import(dir: &Path, project: &str, bytes: &[u8]) -> Result<Value, String> {
             let rel = format!("takes/{digest}.wav");
             let wave = read(&rel, MAX_TAKE_BYTES as u64)?;
             total += wave.len();
-            if total > 64_000_000
+            if total > MAX_AUDIO_BYTES
                 || !valid_take_header(&wave, wave.len())
                 || format!("{:x}", Sha256::digest(&wave)) != digest
             {

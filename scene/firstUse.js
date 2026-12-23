@@ -48,9 +48,16 @@ export function labelScene(button,part,i,total,text){
   button.tabIndex=part.tabIndex=-1;
 }
 
-export function markCurrent(steps,parts,index){
+export function markCurrent(steps,parts,index,previous){
   for(const group of [steps,parts]){
-    for(let i=0;i<group.length;i++)group[i].tabIndex=i===index?0:-1;
+    if(group[previous]){
+      group[previous].tabIndex=-1;
+      group[previous].setAttribute('aria-current','false');
+    }
+    if(group[index]){
+      group[index].tabIndex=0;
+      group[index].setAttribute('aria-current','true');
+    }
   }
 }
 
@@ -118,7 +125,7 @@ export function installNavigation(busy){
     });
   }
   const shortcuts={showKeyboard:'Control+/ Meta+/',make:'Control+Enter Meta+Enter',
-    apply:'Control+Enter Meta+Enter',applyBackground:'Control+Enter Meta+Enter',
+    readingApply:'Control+Enter Meta+Enter',apply:'Control+Enter Meta+Enter',applyBackground:'Control+Enter Meta+Enter',
     copy:'Control+s Meta+s',save:'Control+Enter Meta+Enter',startExport:'Control+Enter Meta+Enter'};
   for(const [id,keys] of Object.entries(shortcuts))byId(id).setAttribute('aria-keyshortcuts',keys);
   play.setAttribute('aria-describedby','sceneKeys');
@@ -148,7 +155,8 @@ export function installNavigation(busy){
       let id;
       if(modal){
         if(modal.id==='dialog'&&(target===byId('words')||target===byId('heading')))id='apply';
-        if(modal.id==='exportOptions'&&target!==byId('exportCancel'))id='startExport';
+        if(modal.id==='exportOptions'&&target!==byId('exportCancel')&&!target.closest('#exportMaterials'))id='startExport';
+        if(modal.id==='pronunciationDialog'&&target.matches('input,#readingApply'))id='readingApply';
         if(modal.id==='backgroundDialog'&&target.matches('#bgGallery button[aria-pressed=true],#bgItems button[aria-pressed=true]'))id='applyBackground';
       }else if(!home.hidden&&(target===reader||target===byId('lessonDraftTitle')||
         target===byId('make')||target===byId('startHostName')||target===byId('startGuestName')))id='make';

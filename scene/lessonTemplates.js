@@ -1,3 +1,4 @@
+import {maxScenes} from './duration.js';
 import {icons} from './lesson.js';
 import {applySceneCollection,sceneCollection} from './sceneCollections.js';
 import {teachingKits} from './teachingKits.js';
@@ -29,7 +30,7 @@ function validScene(scene) {
 }
 
 export function validTemplateScenes(scenes) {
-    return scenes === undefined || Array.isArray(scenes) && scenes.length > 0 && scenes.length <= 90 && scenes.every(validScene);
+    return scenes === undefined || Array.isArray(scenes) && scenes.length > 0 && scenes.length <= maxScenes && scenes.every(validScene);
 }
 
 function cleanedScene({layout, art, place, setup, speaker}) {

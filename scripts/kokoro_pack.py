@@ -8,13 +8,13 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 PACK = ROOT / "ready" / "Kokoro"
-STARTER = ROOT / "ready" / "English"
+STARTER = ROOT / "ready" / "English96"
 VOICES = json.loads((ROOT / "src-tauri/src/kokoro_voices.json").read_text("utf8"))
 INCLUDED = json.loads((ROOT / "src-tauri/src/kokoro_starter.json").read_text("utf8"))
 REVISION = "f3ff3571791e39611d31c381e3a41a3af07b4987"
 MODEL = Path("Voice/huggingface/hub/models--hexgrad--Kokoro-82M/snapshots") / REVISION
 CONTENT = "696f5525bc977ebbda393f832e06337bd7d4ef5184603a44903baecc13a908d7"
-STARTER_CONTENT = "4f9d9f5e71df04244b87669b72904496e62f71dc1f247ed255957c0b464cc40a"
+STARTER_CONTENT = "267df62c92d9e27bf21aaeafb0cac5c320e4de9decc4ae7a847de8c46bb7a50a"
 NOTICES = "be3398327d0c2fc5bfe13134798dde4fcb4bfba1e981792e0b33ed51bbec7a68"
 
 def sha(path):
@@ -48,7 +48,7 @@ def inventory(folder, starter=False):
         check(files.get((MODEL / "voices" / (key + ".pt")).as_posix()) == h, "Voice file mismatch: " + key)
     return files
 
-def credits(source):
+def credits(source, starter=False):
     check(sha(source) == NOTICES, "Missing or unrecognized notices.")
     entries = json.loads(source.read_text("utf8"))["entries"]
     keep = [d for d in entries if d["role"] in ("Narration", "Speech model")]
@@ -58,6 +58,9 @@ def credits(source):
              "Kokoro-82M v1.0 by hexgrad. https://huggingface.co/hexgrad/Kokoro-82M",
              "OpenStage Avatar modified the English pipeline to use offline dictionary spelling.",
              "The model and its original voice files are unchanged. No network service is required."]
+    if starter:
+        lines.append("OpenStage Explainer adapts Kokoro model.py and modules.py for a single-sequence "
+                     "PyTorch ALBERT inference path. The packaged runtime includes the corresponding source.")
     for row in keep:
         lines.extend(["\n" + "-" * 72, row["name"] + " " + str(row["version"]), row["text"]])
     return ("\n".join(lines) + "\n").encode("utf8")
@@ -68,7 +71,7 @@ def verify(folder=PACK, starter=False):
     entries = inventory(folder, starter)
     for file in ("Notices.json", "Read me.txt"):
         check((folder / file).is_file() and not (folder / file).is_symlink(), f"Missing {file}")
-    check((folder / "Read me.txt").read_bytes() == credits(folder / "Notices.json"), "Incomplete credits.")
+    check((folder / "Read me.txt").read_bytes() == credits(folder / "Notices.json", starter), "Incomplete credits.")
     check({f.name for f in folder.iterdir()} - {"Previews"} == {"Speech", "Voice", "Notices.json", "Read me.txt"},
           "Unexpected files in Kokoro pack.")
     for f in ("Notices.json", "Read me.txt"):

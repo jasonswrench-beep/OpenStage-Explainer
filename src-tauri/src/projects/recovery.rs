@@ -186,12 +186,15 @@ fn recover(
     }
     // A script copy starts with clean lesson defaults. References to missing
     // recordings, pictures, templates or music must never follow it.
-    let draft = json!({
+    let mut draft = json!({
         "version":1, "id":new_project, "title":p["title"], "draft":p["draft"],
         "source":"", "columns":p["columns"].as_bool().unwrap_or(false),
         "style":"Paper", "characterStyle":"modern", "revision":1,
         "cards":[], "assets":{}, "captions":[], "notes":[]
     });
+    if let Some(rules) = p.get("pronunciations") {
+        draft["pronunciations"] = rules.clone();
+    }
     fs::create_dir(new_dir).map_err(|e| e.to_string())?;
     if let Err(error) = checkpoint(new_dir, &draft) {
         let _ = fs::remove_dir_all(new_dir);

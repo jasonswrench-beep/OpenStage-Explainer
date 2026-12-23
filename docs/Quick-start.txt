@@ -1,4 +1,4 @@
-OpenStage Explainer for Windows     •     Preview 0.95.6
+OpenStage Explainer for Windows     •     Preview 0.96.0
 Make a captioned lesson
 
 For a first lesson, choose Try a sample and then Preview lesson. To
@@ -15,15 +15,22 @@ Open examples folder. The standard install also puts the guides here.
 
 2   Listen
     New scripts start with Heart, a US English Kokoro voice. Expand
-    Choose a voice and speed and select Hear a sample. At normal speed
-    the sample plays from a local recording. Choose Preview lesson to
-    hear your script. Loading the engine can take up to a minute.
+    Voice, speed and pronunciations. Choose Hear a sample for a short
+    local recording. Choose Preview lesson to hear your script. Press
+    Play when the first scene appears while the others finish. The first
+    lesson can take longer as Kokoro loads. Cancel keeps your script.
 
     More voices lets you listen to 28 voices offline. Ten are included.
     Choose Use to select an installed voice. For another voice, choose
     Download to open Hugging Face in your browser. Then use Add voice
     files to select the downloaded .pt file. Choose Use when it appears.
     Adding a voice leaves existing narration and cast choices intact.
+
+    For a name or abbreviation, open Pronunciations. Put SQL in the
+    first box and sequel in the second. Choose Listen, then Save
+    pronunciations. Use your own terms for a real lesson. You can edit
+    this list later in the editor. A change updates the affected spoken
+    lines. The words in the script and captions stay the same.
 
 3   Change a scene
     Use the arrows from Play to select a scene. Tab once and press Enter
@@ -43,6 +50,18 @@ Open examples folder. The standard install also puts the guides here.
     The default output is Videos\OpenStage Explainer. Each export gets a
     new folder containing Lesson.mp4, subtitles and a transcript. Editable
     copies are in Projects. Keep a backup outside the application folder.
+
+    Open Poster, scene images and credits to make a cover, pictures
+    for slides or Credits.txt. Choose a scene for the poster. Enter all
+    or selected scenes such as 1, 3-5 for the pictures. Images use the
+    selected video size without captions. Review credits for your media.
+    Choose Save these files only to skip the movie.
+
+    For learners, choose Share as one lesson ZIP and leave the editable
+    project unchecked. Extract the whole ZIP and open lesson.html to
+    play it offline. For an editor who needs to revise the lesson, check
+    Include editable project and its recordings. They can extract and
+    open source.osexplain in this version of Explainer.
 
 Ctrl + / shows the shortcuts. Esc closes dialogs. If a search has text,
 Esc clears it first. Choose Undo to reverse a change.
@@ -95,10 +114,15 @@ Check an export
     The presenter says “calendar reminder” in a different office.
 
 Longer lessons
-    A lesson can hold up to 90 scenes and ten minutes, including pauses.
-    Check the time again after changing voices or adding a pause. Save
-    an editable copy before exporting. Leave the window open while the
-    movie is created. For a longer course, save each lesson separately.
+    In lessons with eight or more scenes, use Go to scene to enter a
+    scene number and press Enter. Check the duration after changing a
+    voice or adding a pause. Save Project before exporting. Keep the
+    app open while it finishes. You can cancel and try again.
+
+    The editor allows up to 4,096 scenes and about 76 minutes of mixed
+    sound, including pauses. Recordings, pictures, available memory and
+    free disk space can limit a project sooner. Split a large course at
+    a topic change and save each part as an editable project.
 
     A recorded voice stays with the project. If you change the words,
     listen to the scene and replace its recording when needed.

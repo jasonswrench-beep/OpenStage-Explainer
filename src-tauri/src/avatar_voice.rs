@@ -264,6 +264,31 @@ impl Drop for Service {
 }
 static SERVICE: Mutex<Option<Service>> = Mutex::new(None);
 
+// Import the offline model while the editor opens. This queues no user text
+// and never waits for Python on the WebView thread. The normal request path
+// owns retries and reports errors if the optional pack is unavailable.
+pub fn prepare() {
+    let _ = std::thread::Builder::new()
+        .name("prepare-kokoro".into())
+        .spawn(|| {
+            let Some(pack) = runtime() else { return };
+            if let Ok(mut guard) = SERVICE.try_lock() {
+                if guard.as_mut().is_some_and(|service| {
+                    matches!(service.process.try_wait(), Ok(None))
+                }) {
+                    return;
+                }
+                *guard = start(&pack.root.join("Speech")).ok();
+            }
+        });
+}
+
+pub fn shutdown() {
+    if let Ok(mut service) = SERVICE.try_lock() {
+        *service = None;
+    }
+}
+
 fn start(dir: &Path) -> std::io::Result<Service> {
     let mut command = Command::new(dir.join("python.exe"));
     command.args(["-I", "-B", "-u", "-c", WORKER, HASHES]);
@@ -282,7 +307,7 @@ fn start(dir: &Path) -> std::io::Result<Service> {
     let (requests, queue): (Sender<Request>, Receiver<Request>) = mpsc::channel();
     std::thread::spawn(move || {
         // Closing stdin lets Python free the model and exit between lessons.
-        while let Ok(message) = queue.recv_timeout(Duration::from_secs(45)) {
+        while let Ok(message) = queue.recv_timeout(Duration::from_secs(300)) {
             let reply = (|| -> std::io::Result<Vec<u8>> {
                 input.write_all(&message.json)?;
                 input.write_all(b"\n")?;

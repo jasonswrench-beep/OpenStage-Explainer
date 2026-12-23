@@ -1,4 +1,4 @@
-import {maxMs} from "./duration.js";
+import {maxMs,maxScenes,maxScript,tooLong} from "./duration.js";
 // Script input is always treated as data. Word formatting and external resources are ignored.
 export function wordText(xml       ){
   if(/<!DOCTYPE|<!ENTITY/i.test(xml))throw Error("Use a plain text copy of this document.");
@@ -35,7 +35,7 @@ export function cleanScript(raw       ){
   const text=raw.replace(/^\uFEFF/,"").replace(/\r\n?/g,"\n").replace(/^\n+|\n+$/g,"");
   if(!text.trim())throw Error("This script has no readable text.");
   if(/[\x00-\x08\x0B\x0C\x0E-\x1F]/.test(text))throw Error("Select a plain text or Word document.");
-  if(text.length>15000)throw Error("Split the script into parts of 15,000 characters or fewer. Nothing was truncated.");
+  if(text.length>maxScript)throw Error("Split the script into parts of 128,000 characters or fewer. Nothing was truncated.");
   return text;
 }
 export function isTable(text       ){
@@ -76,7 +76,7 @@ export function checkCuts(cuts         ,samples       ,rate       ){
   }
 }
 
-export function parseCaptions(raw       ,limit=90,minimum=100){
+export function parseCaptions(raw       ,limit=maxScenes,minimum=100){
   const cues                                        =[];
   function time(value       ){
     const match=/^(?:(\d{1,2}):)?([0-5]\d):([0-5]\d)[.,](\d{3})$/.exec(value);
@@ -92,7 +92,8 @@ export function parseCaptions(raw       ,limit=90,minimum=100){
     const start=time(pair[1]),end=time(pair[2]);
     const text=lines.slice(i+1).join(" ").replace(/<[^<>]*>/g,"").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&amp;/g,"&").replace(/\s+/g," ").trim();
     if(!text||text.length>157||text.split(" ").length>25)throw Error("Use 1–25 words and up to 157 characters per caption.");
-    if(start<(cues.at(-1)?.end??0)||end-start<minimum||end>maxMs)throw Error("Use valid, nonoverlapping caption times within ten minutes.");
+    if(end>maxMs)throw Error(tooLong);
+    if(start<(cues.at(-1)?.end??0)||end-start<minimum)throw Error("Use valid, nonoverlapping caption times.");
     cues.push({start,end,text});
   }
   if(!cues.length||cues.length>limit)throw Error("Select a file with 1 to "+limit+" timed captions.");

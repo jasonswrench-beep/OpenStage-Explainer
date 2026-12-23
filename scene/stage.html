@@ -9,7 +9,8 @@
 
 
 
-<link rel="stylesheet" href="./scene/editor.css"></head>
+<link rel="stylesheet" href="./scene/editor.css">
+<link rel="stylesheet" href="./scene/lessonTools.css"></head>
 <body><!--
 OpenStage Explainer Stage 75 includes SoundSwallower 0.6.3 from the published
 soundswallower npm package. The SoundSwallower notice and the bundled English
@@ -202,6 +203,30 @@ Source: https://sourceforge.net/projects/cmusphinx/files/Acoustic%20and%20Langua
   <strong>OpenStage <span>Explainer</span></strong><small>PREVIEW 95</small>
   <div class="local">Save Project before closing · Includes 52 locations</div>
 <button type="button" id="showKeyboard" aria-haspopup="dialog" aria-controls="keyboardHelp" title="Keyboard shortcuts (Ctrl+/)">Keyboard shortcuts</button></header>
+<dialog id="pronunciationDialog" aria-labelledby="pronunciationTitle" aria-describedby="readingHelp">
+  <h2 id="pronunciationTitle">Pronunciations</h2>
+  <p id="readingHelp">Tell the voice how to say a name, acronym or phrase in this lesson. Your script, captions and recordings stay as written or recorded.</p>
+  <p class="readingExample">For example, enter <strong>SQL</strong> and <strong>sequel</strong>. Matches use whole words in any letter case. Longer phrases take priority.</p>
+  <fieldset id="readingFields">
+    <legend class="visuallyHidden">Readings for this lesson</legend>
+    <label>Voice for listening <select id="readingVoice"></select></label>
+    <div id="readingList"></div>
+    <button id="readingAdd" type="button">Add pronunciation</button>
+  </fieldset>
+  <p id="readingNote" role="status" aria-atomic="true"></p>
+  <div class="row">
+    <button type="button" id="readingCancel">Cancel</button>
+    <button type="button" class="primary" id="readingApply">Save pronunciations</button>
+  </div>
+</dialog>
+<template id="readingRow">
+  <div class="readingRow">
+    <label>In the script<input name="term" type="text" placeholder="SQL" data-label="In the script" autocomplete="off"></label>
+    <label>Say it like<input name="say" type="text" placeholder="sequel" data-label="Say it like" autocomplete="off"></label>
+    <button type="button" data-listen data-label="Listen to pronunciation">Listen</button>
+    <button type="button" data-remove data-label="Remove pronunciation">Remove</button>
+  </div>
+</template>
 <dialog id="keyboardHelp" aria-labelledby="keysTitle">
   <div class="row"><h2 id="keysTitle">Keyboard shortcuts</h2><button type="button" id="closeKeyboard" autofocus>Close</button></div>
   <p>On a Mac, use Command in place of Ctrl.</p>
@@ -216,6 +241,7 @@ Source: https://sourceforge.net/projects/cmusphinx/files/Acoustic%20and%20Langua
     <dt>Export a video</dt><dd><kbd>Ctrl</kbd> + <kbd>Enter</kbd> in the editor. Review settings and press again when ready.</dd>
     <dt>Move between choices</dt><dd>Arrow keys in the cast or background lists</dd>
     <dt>Close a dialog</dt><dd><kbd>Esc</kbd></dd>
+    <dt>Apply pronunciation changes</dt><dd><kbd>Ctrl</kbd> + <kbd>Enter</kbd> in a pronunciation field</dd>
     <dt>Show these shortcuts</dt><dd><kbd>Ctrl</kbd> + <kbd>/</kbd></dd>
   </dl>
 </dialog>
@@ -251,15 +277,15 @@ Source: https://sourceforge.net/projects/cmusphinx/files/Acoustic%20and%20Langua
       <summary>Quick start</summary>
       <ol>
         <li>Choose <strong>Try a sample</strong> or paste your own words. Import a recording for sound. Scripts alone use silent timing in the browser.</li>
-        <li>Select <strong>Preview lesson</strong>. Press Play to listen, then choose a scene to change its words or picture.</li>
-        <li>Check captions under <strong>Finish your lesson</strong>. Choose <strong>Save Project</strong> for an editable copy or <strong>Export Video</strong> for an MP4.</li>
+        <li>Select <strong>Preview lesson</strong>. Play the first scene while the others finish. Choose a scene to edit its words or picture.</li>
+        <li>Check captions under <strong>Finish your lesson</strong>. Choose <strong>Save Project</strong> for an editable copy or <strong>Export Video</strong> for a movie, images or credits.</li>
       </ol>
     </details>
     
 </div>
 <div class="lessonGrid"><div class="createColumn"><section class="write" aria-label="Create a lesson">
 <div class="scriptHead"><label for="script">Your script</label><button type="button" id="try">Try a sample</button></div>
-<textarea id="script" aria-describedby="scriptHint" maxlength="15000" placeholder="Paste your lesson here, or try a sample."></textarea>
+<textarea id="script" aria-describedby="scriptHint" placeholder="Paste your lesson here, or try a sample."></textarea>
       <div class="row"><span id="count">0 words</span><label class="small"><input id="columns" type="checkbox"> Two columns (visual | narration)</label></div>
 
 <div class="draftSetup">
@@ -347,8 +373,9 @@ Narrator: Listen for the change in timing.</pre>
 </details>
 
       
-<details id="narration"><summary>Choose a voice and speed</summary>
+<details id="narration"><summary>Voice, speed and pronunciations</summary>
         <div class="row voiceSettings"><label>Voice<select id="reader"></select></label><label>Speed<select id="readerPace"></select></label><button id="hearVoice" hidden>Hear a sample</button></div>
+        <button type="button" id="draftReadings" aria-haspopup="dialog">Pronunciations</button>
         <div class="row voiceSettings" id="roleVoices" hidden><label>Second character<select id="secondVoice"></select><button type="button" id="secondVoiceTest">Listen</button></label><label id="offVoiceLabel">Narrator<select id="offVoice"></select><button type="button" id="offVoiceTest">Listen</button></label></div><small id="voiceHint">Uses speech voices installed on this computer.</small>
       </details>
       
@@ -360,7 +387,7 @@ Narrator: Listen for the change in timing.</pre>
 </div></section>
 <div class="fileActions">
 <div class="entryRow">
-      <button id="bringAudio" aria-describedby="audioFormats"><strong>Import Audio</strong><span id="audioFormats">WAV, MP3 or M4A · up to 10 minutes</span></button>
+      <button id="bringAudio" aria-describedby="audioFormats"><strong>Import Audio</strong><span id="audioFormats">WAV, MP3 or M4A · up to 512 MiB</span></button>
       <button id="bringScript" aria-describedby="scriptFormats"><strong>Import Script</strong><span id="scriptFormats">TXT, TSV, SRT or VTT</span></button>
     </div>
     <input id="audioFile" hidden type="file" accept=".wav,.mp3,.m4a">
@@ -757,7 +784,7 @@ Narrator: Listen for the change in timing.</pre>
  <button id="closeChapters">Done</button>
 </dialog>
 <dialog id="exportOptions" aria-labelledby="exportHeading">
- <h2 id="exportHeading">Export video</h2>
+ <h2 id="exportHeading">Export video and teaching files</h2>
  <div class="exportLayout">
   <canvas id="exportPreview" aria-label="Preview of the selected export framing"></canvas>
   <div class="exportControls">
@@ -782,6 +809,25 @@ Narrator: Listen for the change in timing.</pre>
   <label id="exportPlayerChoice"><input id="exportPlayer" type="checkbox"> Offline lesson player</label>
   <label id="exportSourceChoice" hidden><input id="exportSource" type="checkbox"> Include editable project and its recordings</label>
  </fieldset>
+ <details id="exportMaterials">
+  <summary>Poster, scene images and credits</summary>
+  <p id="imageHint">Images use the selected video size and omit captions. Enter <strong>all</strong> or a range such as <strong>1, 3–5</strong>.</p>
+  <div class="materialRow">
+   <label><input type="checkbox" id="includePoster"> Poster</label>
+   <label id="posterChoice" hidden>Use scene <select id="posterScene"></select></label>
+  </div>
+  <div class="materialRow">
+   <label><input type="checkbox" id="includeScenes"> Scene images</label>
+   <label id="imageChoice" hidden>Scenes <input id="imageNumbers" type="text" value="all" placeholder="all or 1, 3-5" maxlength="24000" aria-describedby="imageHint materialNote"></label>
+  </div>
+  <div class="materialRow">
+   <label><input type="checkbox" id="includeCredits"> Asset credits</label>
+   <label id="creditChoice" hidden>Additional credits (optional)
+    <textarea id="creditNotes" aria-describedby="materialNote" rows="2" maxlength="4000" placeholder="Artist, source, permission or license"></textarea>
+   </label>
+  </div>
+  <div class="row"><p id="materialNote" role="status"></p><button id="saveMaterials" type="button" disabled>Save these files only</button></div>
+ </details>
  <p id="packageHelp">Includes SRT, WebVTT, and a text transcript.</p>
  <div class="row">
   <button id="exportCheckCaptions">Review captions</button>
@@ -941,6 +987,7 @@ Narrator: Listen for the change in timing.</pre>
 </dialog>
     <div class="saveSummary"><p id="saveHealth" role="status"></p>
     <details id="guideReview"><summary>Finish your lesson</summary>
+     <p class="finishHint">Review the scenes and captions. Save Project keeps an editable copy. Export creates files to share with learners.</p>
      <div class="row"><button id="guideStoryboard">Review storyboard</button><button id="guideCaptions">Check captions</button><button id="guideSave">Save editable project</button><button id="guideExport">Export the video</button></div>
     </details></div>
     <div id="browserFiles" role="group" aria-label="Download files"></div><div id="resultLine" role="status" hidden></div>
@@ -962,6 +1009,7 @@ Narrator: Listen for the change in timing.</pre>
           <label class="small"><input id="burn" type="checkbox" checked> Show captions in video</label>
           <label class="small"><input type="checkbox" id="speakerLabels"> Name speakers in captions</label><label class="small">Style <select id="style"><option>Paper</option><option>Night</option><option>Chalk</option></select></label>
           
+          <button type="button" id="lessonReadings" aria-haspopup="dialog">Pronunciations</button>
           <button id="previous" title="Open a saved version as a separate copy">Project Recovery</button>
         </div>
         <div id="advanced" hidden>
@@ -1005,6 +1053,11 @@ Narrator: Listen for the change in timing.</pre>
 <div id="paneScenes">
 
        <div class="row sceneHeader"><h2>Scenes</h2><span id="sceneCount"></span><button id="up" aria-label="Move scene up">↑</button><button id="down" aria-label="Move scene down">↓</button></div>
+       <form id="sceneJump" hidden>
+        <label for="sceneNumber">Go to scene</label>
+        <input id="sceneNumber" type="number" min="1" step="1" required inputmode="numeric" aria-describedby="sceneCount">
+        <button type="submit">Go</button>
+       </form>
        <p id="sceneKeys">Use arrow keys to select a scene.</p><div id="steps" role="group" aria-label="Scenes" aria-describedby="sceneKeys"></div>
        <div id="tools">
         <button id="change">Edit scene</button><button id="listen">Listen</button><button id="quickBackground" type="button" aria-haspopup="dialog" aria-controls="backgroundDialog">Backgrounds</button>
@@ -1024,7 +1077,16 @@ Narrator: Listen for the change in timing.</pre>
     </section>
 
   </div>
-  <div id="activity" class="row"><p id="status" role="status"></p><button id="cancel" hidden>Cancel</button></div>
+  <div id="activity" class="row">
+    <div id="jobText">
+      <p id="status" role="status" aria-atomic="true"></p>
+      <div id="jobDetail" hidden>
+        <progress id="jobMeter" aria-label="Preparing"></progress>
+        <span id="jobTime" aria-live="off"></span>
+      </div>
+    </div>
+    <button id="cancel" hidden>Cancel</button>
+  </div>
   <audio id="voice" preload="auto"></audio>
   <dialog id="dialog" aria-labelledby="sceneEditorHeading">
     <h2 id="sceneEditorHeading">Edit scene</h2>

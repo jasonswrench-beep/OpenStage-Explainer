@@ -36,6 +36,8 @@ try {
     Invoke-OpenStageCheck 'check-film' @((674+$Offset))
     Invoke-OpenStageCheck 'check-props' @((676+$Offset))
     if ($WithBrowser) {
+        node scripts/check-lesson-tools.cjs
+        if ($LASTEXITCODE) { throw 'Pronunciations, teaching files or long lesson controls failed.' }
         node scripts/check-voices.cjs
         if ($LASTEXITCODE) { throw 'Narrator and optional voice controls failed.' }
         node scripts/check-recovery.cjs

@@ -1,4 +1,4 @@
-                                     
+import {maxScenes,tooMany,maxScript} from "./duration.js";
 export const icons=["Speech","Clock","Listen","Check","Question","Steps","Compare","Text","Conversation","Presenter","Arrow",
   "Sun","Cloud","Rain","Water","Ocean","Plant","Earth","Energy","Lab","Atom","Magnet","Thermometer",
   "Book","Pencil","School","Idea","Search","Target","Puzzle","Calculator","Chart","Calendar",
@@ -160,6 +160,7 @@ export function edit(c     ,text       ){
 }
 export function plan(input       ,columns=false){
   const cards       =[],notes         =[];
+  if(input.length>maxScript)throw Error("Split this script into parts of 128,000 characters or fewer.");
   const segmenter=new Intl.Segmenter("en",{granularity:"sentence"});
   let lineNumber=0;
   for(const line of input.split(/\r?\n/u)){
@@ -182,7 +183,7 @@ export function plan(input       ,columns=false){
     }
   }
   if(!cards.length)throw Error(columns?"Add narration in the second column. Separate columns with a tab or |.":"Paste the words you want to teach.");
-  if(cards.length>90)throw Error("Split this lesson into two parts. This preview supports up to 90 scenes.");
+  if(cards.length>maxScenes)throw Error(tooMany);
   return {cards,notes};
 }
 export function captionTrack(text       ,start       ,ms       ,marks          )       {

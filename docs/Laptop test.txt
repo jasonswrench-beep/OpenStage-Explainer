@@ -1,4 +1,4 @@
-OpenStage Explainer    •    Preview 95
+OpenStage Explainer    •    Preview 96.0
 Test a laptop with the same lesson
 
 Use this sheet for a supervised technical test. Keep it and the examples
@@ -27,12 +27,15 @@ when necessary. Record a fallback message. Keep the slowest time and
 largest simultaneous combined memory reading across the app and helpers.
 Measure export separately from playback and checking the result.
 
-1   Paste the 120-word Lesson.txt and make the first draft. In Windows,
-    choose a local English voice. In the browser, a new text-only lesson
-    has silent timing. Record time to paste, time to the first playable
-    scene and time to the full draft. Record the number of timed edits,
-    the count taking at most 200 ms and the lowest live preview rate.
-    Check for dropped cues or gaps while listening to a narrated example.
+1   Open a fresh Windows session of Explainer and paste the 120 words
+    from Lesson.txt. Use Heart at normal speed. Measure launch to ready
+    and Preview lesson to the first playable scene separately. Check Play
+    while other scenes finish. Time the full draft. Wait 45 seconds,
+    change one line, then time its retake. Record the number of edits
+    taking at most 200 ms out of all timed edits and the lowest live
+    preview rate. Listen for missing cues or gaps. Record the voice if
+    you repeat with another. The older browser preview uses silent timing
+    when you start with text alone.
 
 2   Open 03-minutes.osexplain and 10-minutes.osexplain in turn. Find the
     files under Examples on Windows or practice in the browser. They

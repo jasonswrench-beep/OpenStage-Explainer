@@ -1,4 +1,5 @@
 import {maxSeconds,tooLong} from "./duration.js";
+import {spokenText} from "./pronunciation.js";
 import {invoke,decode,rate} from "./export.js";
                                       
 
@@ -8,11 +9,11 @@ export async function storeAudio(project       ,bytes            ){
   return invoke        ("put_take",raw);
 }
 import {restoredTiming} from "./timing.js";
-export async function take(project       , c     , input             ) {
+export async function take(project       , c, input, rules) {
   let bytes            ;
   if(input)bytes=input;
   else if(c.take)bytes=await invoke             ("get_take",{project,digest:c.take});
-  else bytes=await invoke             ("narrate",{text:c.text,voiceId:c.voiceId||null,pace:c.pace??1});
+  else bytes=await invoke             ("narrate",{text:c.voiceId==="silent"?c.text:spokenText(c.text,rules),voiceId:c.voiceId||null,pace:c.pace??1});
   const decoded=await decode(bytes.slice(0));
   if(decoded.length<1000||decoded.length>rate*(c.continuous&&c.origin==="import"?maxSeconds:120))throw Error("Use a recording between 0.1 and 120 seconds.");
   const savedTake=!!c.take&&!input;

@@ -1,4 +1,4 @@
-# Windows preview 0.95.6
+# Windows preview 0.96.0
 
 The two x64 packages contain the same editor, 52 locations, 61 illustrated props, 24 classic tools, four narrated projects, practice script, offline checker and license notices. The portable ZIP adds a guide and file checksums. The per-user installer checks for the WebView2 Runtime and stops with instructions if it is missing. Setup does not download a runtime.
 
@@ -12,7 +12,7 @@ If you installed in the default location, enter `%LOCALAPPDATA%\OpenStage Explai
 
 ## Choose a narrator
 
-Expand **Choose a voice and speed**. **Heart** is the default for a new script. **Michael** is the initial second speaker in dialogue. **Hear a sample** plays a local recording at normal speed. The first custom reading loads the model and can take up to a minute. Slower and faster samples also use the model.
+Expand **Voice, speed and pronunciations**. **Heart** is the default for a new script. **Michael** is the initial second speaker in dialogue. **Hear a sample** plays a local recording at normal speed. The first custom reading loads the model and can take up to a minute. Slower and faster samples also use the model.
 
 | Accent | Female voices included | Male voices included |
 | --- | --- | --- |
@@ -24,6 +24,30 @@ Expand **Choose a voice and speed**. **Heart** is the default for a new script. 
 Added voices live in `Kokoro Voices` under your local library. Each must match a known English preset byte for byte. Adding a voice preserves the current selections. A saved lesson travels with its existing narration. To read changed words on a different computer, add the same voice there or choose another one in the scene editor.
 
 If the editor shows only system voices, check that the entire `Kokoro` directory is beside the executable and start the editor again. A compatible local OpenStage Avatar installation also supplies Kokoro voices. It may offer a different selection.
+
+### Pronunciations and playback
+
+Kokoro loads locally while the editor opens. **Preview lesson** makes the first scene playable as the others finish. Cancel returns to your script. On this Windows build, the worker stays available for five minutes after its last request to speed up small retakes. The first request after an idle period can take longer.
+
+Use **Pronunciations** in the new lesson form or in the editor. Under **In the script**, type a name, abbreviation or phrase. Under **Say it like**, enter ordinary words or sounds, such as `cue dee ay` for `QDA`. Choose **Listen** and **Save pronunciations** or press Ctrl + Enter. The project holds up to 128 entries. Matching ignores case, keeps words intact, prefers a longer phrase and runs once. The two fields allow 80 and 160 characters respectively.
+
+A change regenerates only the affected synthesized lines. Captions, transcript and storyboard keep the written words. Imported audio and microphone takes keep their sound. If a voice is missing, install it or change the affected scene’s voice first. An edit that would move locked timing requires you to unlock that scene. Cancel leaves the previous readings and recordings in place. The editor supports Undo and Redo. Save an editable copy for use on another computer.
+
+## Sharing a lesson
+
+| Audience | What to choose in Export Video | How to open the result |
+| --- | --- | --- |
+| Learners | Share as one lesson ZIP, with the editable project unchecked | Extract the entire ZIP, then open `lesson.html`. Keep the media beside it. |
+| Another author | Share as one lesson ZIP and Include editable project and its recordings | Extract the ZIP and open `source.osexplain` in this version of Explainer. |
+| Someone making slides | Poster, scene images and credits, then Save these files only | Use `Poster.png`, numbered files such as `Scene-0003.png`, or `Credits.txt` from the new folder. |
+
+For a poster, select the scene to use as a cover. For images enter `all` or a selection such as `1, 3-5`. Pictures use the video preset dimensions, the middle of each scene’s spoken interval and no subtitle overlay. You can also include them in a movie folder or ZIP. Credits group assets by scene and flag items needing attribution review. You can add a source, name or link for this export. Check the wording and permission to share each asset yourself.
+
+## Longer lessons
+
+With eight or more scenes, type the desired number in **Go to scene** and press Enter. Check timing, then use **Save Project** before a long export. The editor displays progress and, once there is enough information, an estimated time remaining. To stop while rendering, choose **Cancel**. A new attempt starts a fresh export.
+
+The Windows editor supports projects beyond ten minutes and 90 scenes. The full mono 44.1 kHz floating-point mix, including pauses, must fit in 768 MiB (about 76 minutes). The other bounds include 4,096 scenes, 128,000 script characters, 16 MiB of project metadata, 512 MiB for a portable project and 8 GiB for a streamed movie. Memory, individual recording and media budgets, codecs and disk space can limit a project sooner. Allow extra disk space for a ZIP alongside the temporary movie and images. Split larger courses at natural topic boundaries. Keep an original backup when moving from an earlier version. Older previews can reject larger projects or omit pronunciation settings.
 
 ## Working with props
 
@@ -75,7 +99,7 @@ Work in a fresh checkout on Windows x64 using PowerShell 7. Install the [build p
 
 ## Prepare the Windows voice pack
 
-For private builds use Python 3.12 or newer and the reviewed Windows x64 OpenStage Avatar v70 runtime with its original sibling `Notices.json`. The build checks the whole speech tree and license file before staging. The runtime, weights and samples stay out of Git. Start with a fresh `ready` folder. The first two commands use all 28 voices to make local samples. The third stages just ten synthesis presets, the recordings and the CPU runtime under `ready/English`.
+For private builds use Python 3.12 or newer and the reviewed Windows x64 OpenStage Avatar v70 runtime with its original sibling `Notices.json`. The build checks the whole speech tree and license file before staging. The runtime, weights and samples stay out of Git. Start with a fresh `ready` folder. The first two commands use all 28 voices to make local samples. The third stages just ten synthesis presets, the recordings and the CPU runtime under `ready/English96`.
 
 ```powershell
 python scripts/kokoro_pack.py "X:\path\to\Frozen\Runtime"
@@ -84,7 +108,9 @@ python scripts/kokoro_kit.py
 python scripts/kokoro_guide.py
 ```
 
-To test a local build, set `OPENSTAGE_AVATAR_RUNTIME` to the absolute path of `ready/English` for the process. For a packaged build leave the variable unset. A local copy of `Kokoro` alongside the executable takes precedence over a separate Avatar installation. A relative override disables discovery for fallback tests.
+The staging step checks the original sources, swaps two ALBERT imports for a single-sequence English inference module, removes unused package trees and creates checked-hash bytecode using the bundled Python interpreter. It writes a new starter directory. Keep the original Avatar files and older starter directories separate.
+
+To test a local build, set `OPENSTAGE_AVATAR_RUNTIME` to the absolute path of `ready/English96` for the process. For a packaged build leave the variable unset. A local copy of `Kokoro` alongside the executable takes precedence over a separate Avatar installation. A relative override disables discovery for fallback tests.
 
 Run these checks on the paired QA build using a fresh trial number. The first step checks the ten voices and the 28 auditions, adds an optional British voice from the reviewed source, exercises the browser link without opening it, renders new lines and saves a project. The next two steps check persistence and playback with the speech runtime disabled.
 
@@ -93,6 +119,10 @@ Run these checks on the paired QA build using a fresh trial number. The first st
 .\scripts\qa-run.ps1 -Step kokororeturn -Trial run-5101
 .\scripts\qa-run.ps1 -Step kokorosaved -Trial run-5101
 ```
+
+Run `.\scripts\test-lesson-tools.ps1 -Offset 6110 -WithBrowser` for the Windows 0.96 tests. Use a fresh offset each time. This uses the speech kit and the dependencies from the integration suite. It checks the first playable scene, a retake after 45 seconds, cancellation, changed readings, editable reopens, selected PNGs, credit notes, offline ZIP playback and a 194-scene, 13-minute import and export. The longer test reuses recorded example material. It decodes the MP4 with FFmpeg and compares cue text, speech and timestamps. Set `AXE_PATH` to an installed axe-core package for the accessibility scans in `test-windows.ps1 -WithBrowser`. A separate opt-in native test writes a 194 MiB file and exercises seeking above the previous transport limit.
+
+To compare the full CPU pack and the starter on one machine, run `python scripts/check-kokoro-speech.py`. It checks the WAV bytes for all 28 English voices plus six short and long lines at three speeds, including one optional British voice. It records the results in `review/kokoro-comparison.json`. Comparisons to prebuilt samples are reported separately because another processor may round differently.
 
 Use `python scripts/kokoro_kit.py --verify` to recheck a staged set. Rebuild the samples and stage a fresh kit if the Python speech worker changes. The [dependency notes](Dependencies.md) include the model revision and attribution.
 

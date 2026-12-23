@@ -13,6 +13,7 @@ use tauri::{
 #[derive(Default)]
 pub struct Latest(pub Mutex<Option<PathBuf>>);
 mod lesson;
+pub mod stream;
 
 #[derive(serde::Deserialize)]
 struct Source {
@@ -31,6 +32,12 @@ struct Info {
     storyboard: Option<String>,
     player: Option<String>,
     manifest: Option<String>,
+    credits: Option<String>,
+    #[serde(default)]
+    materials_only: bool,
+    poster_scene: Option<u32>,
+    #[serde(default)]
+    scene_images: Vec<u32>,
     source_project: Option<Source>,
     #[serde(default)]
     bundle: bool,
@@ -103,37 +110,9 @@ fn store(
     }
     let info: Info = serde_json::from_slice(&data[4..4 + n]).map_err(|e| e.to_string())?;
     let mp4 = &data[4 + n..];
-    if !info.vtt.starts_with("WEBVTT") || &mp4[4..8] != b"ftyp" {
-        return Err("Invalid movie or captions".into());
-    }
-    let title: String = info
-        .title
-        .chars()
-        .filter(|c| c.is_alphanumeric() || " -_".contains(*c))
-        .take(48)
-        .collect();
-    let name = format!("Lesson {} {}", title.trim(), number());
-    fs::create_dir_all(base).map_err(|e| e.to_string())?;
-    let dir = base.join(&name);
-    let stage = base.join(format!(".writing-{}", number()));
-    fs::create_dir(&stage).map_err(|e| e.to_string())?;
-    let result = (|| {
-        if info.bundle {
-            let source = info.source_project.as_ref().map(editable).transpose()?;
-            lesson::package(&stage, &info, mp4, source.as_deref())?;
-        } else {
-            if info.source_project.is_some() {
-                return Err("Choose a ZIP to include an editable project.".into());
-            }
-            lesson::movie(&stage, &info, mp4)?;
-        }
-        fs::rename(&stage, &dir).map_err(|e| e.to_string())?;
-        Ok(dir)
-    })();
-    if result.is_err() {
-        let _ = fs::remove_dir_all(stage);
-    }
-    result
+    let mut pending = stream::Pending::new(base)?;
+    pending.append_legacy(mp4)?;
+    pending.publish(info, editable)
 }
 
 #[tauri::command]
