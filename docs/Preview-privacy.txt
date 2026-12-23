@@ -11,7 +11,7 @@ scripts, voice recordings, pictures, names typed for speakers, timing and
 lesson notes. WebView2 also stores local preferences in its own profile.
 The library is separate from the setup directory. Removing the app is
 designed to leave this library and your exported work in place.
-Versions 0.95.0 through 0.96.0 share the Preview 95 library. Use
+Versions 0.95.0 through 0.97.0 share the Preview 95 library. Use
 a disposable test profile and separate backups for rollback tests.
 
 Recovery keeps up to five verified project saves per lesson. Damaged

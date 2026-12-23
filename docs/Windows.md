@@ -1,4 +1,4 @@
-# Windows preview 0.96.0
+# Windows preview 0.97.0
 
 The two x64 packages contain the same editor, 52 locations, 61 illustrated props, 24 classic tools, four narrated projects, practice script, offline checker and license notices. The portable ZIP adds a guide and file checksums. The per-user installer checks for the WebView2 Runtime and stops with instructions if it is missing. Setup does not download a runtime.
 

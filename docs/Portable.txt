@@ -1,7 +1,7 @@
-OpenStage Explainer for Windows     •     Preview 0.96.0
+OpenStage Explainer for Windows     •     Preview 0.97.0
 Start here
 
-Extract the full Windows-0.96.0 folder. Open OpenStage Explainer.exe on
+Extract the full Windows-0.97.0 folder. Open OpenStage Explainer.exe on
 Windows x64 with WebView2. This is an unsigned evaluation build. Use a
 test profile and synthetic material. Leave Windows protection enabled.
 

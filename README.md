@@ -1,6 +1,6 @@
 # OpenStage Explainer for Windows
 
-**Private preview 0.96.0 · Windows x64**
+**Private preview 0.97.0 · Windows x64**
 
 Turn a script or voice recording into an editable, narrated lesson. Choose a presenter and setting, adjust individual scenes, and export a captioned MP4 or an offline lesson ZIP.
 
@@ -53,7 +53,7 @@ The desktop build stages `scene/stage.html` with the native bridge and close han
 
 ## Where your work goes
 
-Previews 0.95.0 through 0.96.0 share the library at `%LOCALAPPDATA%\OpenStage\Preview 95\Library`. Exported files normally go under `Videos\OpenStage Explainer`. Keep separate copies of editable projects and their exports. Check earlier projects for edits applied to the wrong scene in Preview 94 or 0.95.0.
+Previews 0.95.0 through 0.97.0 share the library at `%LOCALAPPDATA%\OpenStage\Preview 95\Library`. Exported files normally go under `Videos\OpenStage Explainer`. Keep separate copies of editable projects and their exports. Check earlier projects for edits applied to the wrong scene in Preview 94 or 0.95.0.
 
 Choose **Recovery** beside a recent project to see which version changed a scene. **Open as a copy** creates an independent project with its media. If a file is damaged, use an earlier complete version or recover just the saved script. That draft can predate scene edits. See [recovering a lesson and changing versions](docs/Windows.md#recovery-and-rollback) before a rollback.
 

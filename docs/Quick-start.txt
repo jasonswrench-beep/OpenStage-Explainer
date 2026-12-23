@@ -1,4 +1,4 @@
-OpenStage Explainer for Windows     •     Preview 0.96.0
+OpenStage Explainer for Windows     •     Preview 0.97.0
 Make a captioned lesson
 
 For a first lesson, choose Try a sample and then Preview lesson. To
