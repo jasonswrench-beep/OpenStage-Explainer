@@ -1,4 +1,4 @@
-OpenStage Explainer for Windows     •     Preview 0.95.5
+OpenStage Explainer for Windows     •     Preview 0.95.6
 Make a captioned lesson
 
 For a first lesson, choose Try a sample and then Preview lesson. To
@@ -14,8 +14,16 @@ Open examples folder. The standard install also puts the guides here.
     cast, search for "olive shirt" and choose the man in the olive shirt.
 
 2   Listen
-    Check the voice and speed. Choose an installed English voice, then
-    Preview lesson. Press Space on Play to hear it. Press again to pause.
+    New scripts start with Heart, a US English Kokoro voice. Expand
+    Choose a voice and speed and select Hear a sample. At normal speed
+    the sample plays from a local recording. Choose Preview lesson to
+    hear your script. Loading the engine can take up to a minute.
+
+    More voices lets you listen to 28 voices offline. Ten are included.
+    Choose Use to select an installed voice. For another voice, choose
+    Download to open Hugging Face in your browser. Then use Add voice
+    files to select the downloaded .pt file. Choose Use when it appears.
+    Adding a voice leaves existing narration and cast choices intact.
 
 3   Change a scene
     Use the arrows from Play to select a scene. Tab once and press Enter
@@ -99,5 +107,5 @@ This preview includes the fix for edits going to the wrong scene.
 Check projects you edited in Preview 94 or 0.95.0, especially
 after changing a character. Keep the original and save a separate copy.
 
-This unsigned x64 test build needs WebView2 and a local voice for
-narration. Use synthetic material for evaluation. Read Local data.txt.
+This unsigned x64 test build needs WebView2. Keep the Kokoro folder
+with the editor. Use synthetic material for evaluation. Read Local data.txt.

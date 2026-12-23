@@ -1,0 +1,29 @@
+<dialog id="voiceLibrary" aria-labelledby="voiceLibraryTitle">
+  <div class="vlTop">
+    <div>
+      <span class="vlBrand">OPENSTAGE EXPLAINER &nbsp; / &nbsp; KOKORO</span>
+      <h2 id="voiceLibraryTitle">English voices</h2>
+    </div>
+    <button type="button" id="closeVoices">Close</button>
+  </div>
+  <div class="vlListen">
+    <div><strong id="vlCurrent">Heart</strong><span id="vlAccent"></span>
+      <p id="vlLine"></p>
+    </div>
+    <audio id="vlAudio" controls preload="metadata" aria-label="Selected voice sample"></audio>
+  </div>
+  <div class="vlFilters">
+    <label>Find a voice<input type="search" id="vlSearch" placeholder="Search by name" autocomplete="off" spellcheck="false"></label>
+    <label>Accent<select id="vlAccentFilter"><option value="">All English</option><option value="en-US">American</option><option value="en-GB">British</option></select></label>
+    <label>Voice<select id="vlGender"><option value="">All voices</option><option value="f">Female</option><option value="m">Male</option></select></label>
+    <label>Availability<select id="vlStatusFilter"><option value="">All</option><option value="ready">Installed</option><option value="extra">Optional</option></select></label>
+  </div>
+  <div class="vlCount"><span id="vlCount" role="status"></span><button type="button" id="vlReset">Clear filters</button></div>
+  <div id="vlGrid" aria-label="English voice catalog" role="list"></div>
+  <div class="vlBottom">
+    <div><p id="vlInstructions">Listen offline. Download opens Hugging Face in your browser. Choose Add voice files and select the downloaded .pt files.</p>
+    <p id="vlMessage" role="status"></p></div>
+    <button type="button" id="addVoices" class="primary">Add voice files</button>
+    <input id="voiceFiles" type="file" accept=".pt" multiple hidden>
+  </div>
+</dialog>

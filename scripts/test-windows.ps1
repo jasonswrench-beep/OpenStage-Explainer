@@ -36,6 +36,8 @@ try {
     Invoke-OpenStageCheck 'check-film' @((674+$Offset))
     Invoke-OpenStageCheck 'check-props' @((676+$Offset))
     if ($WithBrowser) {
+        node scripts/check-voices.cjs
+        if ($LASTEXITCODE) { throw 'Narrator and optional voice controls failed.' }
         node scripts/check-recovery.cjs
         if ($LASTEXITCODE) { throw 'Recovery layout and keyboard checks failed.' }
         node scripts/check-player.cjs

@@ -49,6 +49,12 @@ fn main() {
             files::show_companion,
             files::narrate,
             files::voices,
+            #[cfg(windows)]
+            files::download_kokoro_voice,
+            #[cfg(windows)]
+            avatar_voice::kokoro_catalog,
+            #[cfg(windows)]
+            avatar_voice::add_kokoro_voice,
             projects::save_project,
             projects::load_project,
             projects::recent,
@@ -85,10 +91,10 @@ fn main() {
                     }
                 }
             }
-            let dir = files::root(app.handle())
-                .map_err(std::io::Error::other)?
-                .join("projects")
-                .join("listen-01");
+            let library = files::root(app.handle()).map_err(std::io::Error::other)?;
+            #[cfg(windows)]
+            avatar_voice::set_library(&library);
+            let dir = library.join("projects").join("listen-01");
             fs::create_dir_all(&dir)?;
             seed(
                 &dir.join("listen.wav"),

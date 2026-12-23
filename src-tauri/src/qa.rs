@@ -77,6 +77,7 @@ pub fn qa_sample(app: AppHandle, sample: String) -> Result<Response, String> {
         "continuous" => "Narration.wav",
         "retained" => "Continuous.osexplain",
         "performance" => "Performance.osexplain",
+        "kokorovoice" => "bf_lily.pt",
         "eyes" => "Look-at-the-speaker.osexplain",
         "script" => "script.docx",
         _ => return Err("Unknown QA fixture".into()),

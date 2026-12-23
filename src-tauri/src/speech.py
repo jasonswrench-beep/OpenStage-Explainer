@@ -1,4 +1,4 @@
-"""Offline CPU speech adapter for the locally installed Avatar runtime."""
+"""Offline CPU synthesis. The parent supplies the built-in voice checksums."""
 import os, sys, json, struct, io, wave, hashlib, warnings
 from pathlib import Path
 
@@ -32,18 +32,36 @@ repo = "hexgrad/Kokoro-82M"
 model = KModel(repo_id=repo,
     config=checked("config.json","5abb01e2403b072bf03d04fde160443e209d7a0dad49a423be15196b9b43c17f"),
     model=checked("kokoro-v1_0.pth","496dba118d1a58f5f3db2efc88dbdc216e0483fc89fe6e47ee1f2c53f18ad1e4")).eval()
-pipe = KPipeline(lang_code="a", repo_id=repo, device="cpu", model=model)
-for voice, digest in {
-    "af_heart":"0ab5709b8ffab19bfd849cd11d98f75b60af7733253ad0d67b12382a102cb4ff",
-    "am_michael":"9a443b79a4b22489a5b0ab7c651a0bcd1a30bef675c28333f06971abbd47bd37"
-}.items():
-    pipe.voices[voice] = torch.load(checked("voices/"+voice+".pt", digest),
-                                    map_location="cpu", weights_only=True)
+voice_hashes = json.loads(sys.argv[1])
+extra = Path(sys.argv[2]) if len(sys.argv) == 3 else None
+pipelines = {}
+
+def pipeline(voice):
+    # Share the neural model, but let British and American English use their
+    # own pronunciation dictionaries. Only load the chosen voice embedding.
+    language = voice[0]
+    if language not in pipelines:
+        pipelines[language] = KPipeline(lang_code=language, repo_id=repo,
+                                        device="cpu", model=model)
+    pipe = pipelines[language]
+    if voice not in pipe.voices:
+        path = folder/"voices"/(voice+".pt")
+        if not path.is_file() and extra is not None:
+            path = extra/(voice+".pt")
+        # Hash the exact bytes we will load, including added voices. A file
+        # changed after import never reaches the tensor deserializer.
+        with path.open("rb") as f:
+            data = f.read(540001)
+        if len(data)>540000 or hashlib.sha256(data).hexdigest() != voice_hashes[voice]:
+            raise ValueError("Voice file mismatch")
+        pipe.voices[voice] = torch.load(io.BytesIO(data), map_location="cpu", weights_only=True)
+    return pipe
 
 @torch.inference_mode()
 def speak(text, voice, pace):
-    if voice not in ("af_heart","am_michael") or not 0.75 <= pace <= 1.25:
+    if voice not in voice_hashes or voice[0] not in ("a","b") or not 0.75 <= pace <= 1.25:
         raise ValueError("Unknown voice or speed")
+    pipe = pipeline(voice)
     torch.manual_seed(74)
     audio = [r.audio.detach().cpu().numpy().flatten() for r in
              pipe(text, voice=voice, speed=0.95*pace, split_pattern=None)]

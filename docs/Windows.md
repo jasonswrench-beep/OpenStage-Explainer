@@ -1,4 +1,4 @@
-# Windows preview 0.95.5
+# Windows preview 0.95.6
 
 The two x64 packages contain the same editor, 52 locations, 61 illustrated props, 24 classic tools, four narrated projects, practice script, offline checker and license notices. The portable ZIP adds a guide and file checksums. The per-user installer checks for the WebView2 Runtime and stops with instructions if it is missing. Setup does not download a runtime.
 
@@ -9,6 +9,21 @@ Open **Quick start** on the new lesson screen for **Open examples folder** and *
 For narrated tests use `Examples/03-minutes.osexplain` or `Examples/10-minutes.osexplain` unchanged, then select the matching reference. Their repeated scenes test duration and caption timing. Human review is still needed for speech quality and what appears on screen.
 
 If you installed in the default location, enter `%LOCALAPPDATA%\OpenStage Explainer Preview` in File Explorer to find the guides. The portable ZIP starts without an installer and normally uses the same local library. The separate `--portable` flag is for developers who need an isolated test library alongside the executable.
+
+## Choose a narrator
+
+Expand **Choose a voice and speed**. **Heart** is the default for a new script. **Michael** is the initial second speaker in dialogue. **Hear a sample** plays a local recording at normal speed. The first custom reading loads the model and can take up to a minute. Slower and faster samples also use the model.
+
+| Accent | Female voices included | Male voices included |
+| --- | --- | --- |
+| American English | Heart, Bella, Nicole, Sarah | Michael, Fenrir, Onyx, Puck |
+| British English | Emma | George |
+
+**More voices** lets you compare all 28 [English Kokoro voices](https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md) using the same short sentence. Select **Optional** to narrow the list. Choose **Download** to open the selected file on Hugging Face in your browser. The 18 optional files are about 0.52 MB each. Use **Add voice files** to import one or more original `.pt` files, then choose **Use**. You can transfer the files to an offline computer before adding them.
+
+Added voices live in `Kokoro Voices` under your local library. Each must match a known English preset byte for byte. Adding a voice preserves the current selections. A saved lesson travels with its existing narration. To read changed words on a different computer, add the same voice there or choose another one in the scene editor.
+
+If the editor shows only system voices, check that the entire `Kokoro` directory is beside the executable and start the editor again. A compatible local OpenStage Avatar installation also supplies Kokoro voices. It may offer a different selection.
 
 ## Working with props
 
@@ -23,7 +38,7 @@ Choose **Add to scene** for the first item and **More props** for the next. Each
 
 The project can hold 24 media entries with a combined 3 MB preview limit. Each imported PNG can use up to 12 MB. Full images, including props and backgrounds, share a budget of 32 images and 96 MB per project. Repeated instances of the same illustration use one media entry. **Save Project** includes the selected WebP artwork or your imported original. A reusable scene saved to the local shelf can use smaller previews. Keep the editable project for full resolution.
 
-Use 0.95.5 to browse the gallery. Keep an earlier copy before adding image props or motion controls if you intend to return to a version before 0.95.4.
+The gallery is available from 0.95.5 onward. Keep an earlier copy before adding image props or motion controls if you intend to return to a version before 0.95.4.
 
 ## Recovery and rollback
 
@@ -56,7 +71,30 @@ Work in a fresh checkout on Windows x64 using PowerShell 7. Install the [build p
 1. Run `npm ci` then `.\scripts\build-windows.ps1`. The script runs the editor tests, native tests and two release-mode compiles. It copies the QA executable before compiling the release without the QA feature. It verifies the embedded desktop page, modules, styles and photographs and checks the release for QA hooks. Use `-Offline` when the npm modules are installed and the locked Cargo dependencies are already cached.
 2. For the integration suite, use Python 3.11 or later with NumPy, Pillow and python-docx, plus FFmpeg and ffprobe on PATH. Run `.\scripts\test-windows.ps1 -Offset 340`. The script uses disposable WebView2 profiles and the sample projects in this checkout. It starts the QA executable hidden, validates the result and keeps evidence in `review/`. Pick a fresh offset at least 100 higher for another run, or use `-VerifyOnly` to recheck existing output.
 3. To exercise the player and browser checker as well, add `-WithBrowser`. Provide Playwright for Node and Chrome. Set `CHROME_PATH` if Chrome is outside its default Program Files location. Set `WINDOWS_KIT` to an extracted Windows folder to check its packaged HTML. Otherwise the suite uses the freshly generated checker.
-4. For packaging, install 7-Zip and run `.\scripts\build-windows.ps1 -Package` without editing the checkout between steps. Tauri may fetch its NSIS tools on first use. This bundles the already compiled release, extracts the installer for comparison, checks the installation scope and resource filenames, creates the portable ZIP and reads every member back. Find the two unsigned packages and SHA-256 list under `release/`. No installer is run.
+4. Prepare the speech files below. Install 7-Zip and run `.\scripts\build-windows.ps1 -Package` without editing the tested code. Tauri may fetch its NSIS tools on first use. This bundles the compiled release, extracts the installer for comparison, checks the installation scope and resource filenames, creates the portable ZIP and reads every member back. Find the two unsigned packages and SHA-256 list under `release/`. This step leaves your installed software alone.
+
+## Prepare the Windows voice pack
+
+For private builds use Python 3.12 or newer and the reviewed Windows x64 OpenStage Avatar v70 runtime with its original sibling `Notices.json`. The build checks the whole speech tree and license file before staging. The runtime, weights and samples stay out of Git. Start with a fresh `ready` folder. The first two commands use all 28 voices to make local samples. The third stages just ten synthesis presets, the recordings and the CPU runtime under `ready/English`.
+
+```powershell
+python scripts/kokoro_pack.py "X:\path\to\Frozen\Runtime"
+python scripts/kokoro_samples.py
+python scripts/kokoro_kit.py
+python scripts/kokoro_guide.py
+```
+
+To test a local build, set `OPENSTAGE_AVATAR_RUNTIME` to the absolute path of `ready/English` for the process. For a packaged build leave the variable unset. A local copy of `Kokoro` alongside the executable takes precedence over a separate Avatar installation. A relative override disables discovery for fallback tests.
+
+Run these checks on the paired QA build using a fresh trial number. The first step checks the ten voices and the 28 auditions, adds an optional British voice from the reviewed source, exercises the browser link without opening it, renders new lines and saves a project. The next two steps check persistence and playback with the speech runtime disabled.
+
+```powershell
+.\scripts\qa-run.ps1 -Step kokoro -Trial run-5101
+.\scripts\qa-run.ps1 -Step kokororeturn -Trial run-5101
+.\scripts\qa-run.ps1 -Step kokorosaved -Trial run-5101
+```
+
+Use `python scripts/kokoro_kit.py --verify` to recheck a staged set. Rebuild the samples and stage a fresh kit if the Python speech worker changes. The [dependency notes](Dependencies.md) include the model revision and attribution.
 
 `npm test` is sufficient to stage the desktop assets and run the JavaScript suite. The production application and the offline checker do not require Python, FFmpeg or a development server. To review the deliberately fixed test projects and reference digests see [the example manifest](../tools/video-check/manifest.json) and [timing specifications](../examples/fixtures.json).
 

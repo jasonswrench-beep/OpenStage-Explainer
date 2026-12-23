@@ -768,6 +768,101 @@
       check(data.title===row.title && copy.id!==data.id && copy.soundtrack.take===data.soundtrack.take,"Recovery mixed project identities or music");
       check(JSON.stringify(copy.cards)===JSON.stringify(data.cards),"Recovered pose or dialogue is different");
       summary.restored=versions.length;
+    }else if(step==="kokoro"||step==="kokororeturn"||step==="kokorosaved"){
+      const ids=()=>Array.from($("reader").options,x=>x.value).filter(id=>id.startsWith("avatar:"));
+      const heart="avatar:af_heart",lily="avatar:bf_lily";
+      const {previewLine}=await import("./scene/voiceChoices.js");
+      const {decode}=await import("./scene/export.js");
+      const duration=async bytes=>{
+        const audio=await decode(bytes);
+        check(audio.getChannelData(0).some(x=>Math.abs(x)>.05),"Silent Kokoro clip");
+        return audio.duration;
+      };
+      const title="Kokoro voice check";
+      if(step==="kokorosaved"){
+        check(!ids().length&&$("moreVoices").hidden,"Test requires the system voices only");
+        await pick("file","performance","Kokoro.osexplain");
+        await readyOrError(ready,"open a saved narration without a speech pack",60);
+        await wait(()=>$("voice").duration>1,"saved audio metadata");
+        $("change").click();
+        await wait(()=>$("dialog").open,"inspect saved take");
+        check($("sceneReader").value===heart&&$("sceneReader").selectedOptions[0].disabled,"Missing narrator not retained");
+        summary.savedSeconds=$("voice").duration;
+      }else{
+        await wait(()=>!$("moreVoices").hidden,"Kokoro controls");
+        check($("reader").value===heart,"Kokoro Heart should be selected by default");
+        check($("narration").querySelector("summary").textContent.includes("Heart"),"Missing default voice label");
+        if(step==="kokororeturn"){
+          check(ids().length===11&&ids().includes(lily),"Extra voice not retained");
+          const row=(await invoke("recent")).find(x=>x.title===title);
+          const lesson=await invoke("load_project",{project:row.id,previous:false});
+          check(lesson.cards[0].voiceId===heart,"Stored voice changed on restart");
+          summary.retained=ids().length;
+          summary.take=lesson.cards[0].take;
+        }else{
+          const split=["af","am","bf","bm"].map(prefix=>ids().filter(id=>id.startsWith("avatar:"+prefix+"_")).length);
+          check(ids().length===10&&split.join()==="4,4,1,1"&&!ids().includes(lily),"Incorrect starter voices");
+          summary.split=split;
+          $("narration").open=true;
+          change($("startDesign"),"conversation","change");
+          await wait(()=>$("secondVoice").value==="avatar:am_michael","second Kokoro voice");
+          const start=performance.now(),catalog=await invoke("kokoro_catalog"),digests=new Set();
+          check(catalog.length===28&&catalog.every(row=>row[3]),"Missing voice previews");
+          for(const [voiceId] of catalog){
+            const data=await invoke("narrate",{voiceId,text:previewLine,pace:1,preview:true});
+            check(new DataView(data).getUint32(24,true)===24000&&data.byteLength>48000,"Bad audition file");
+            digests.add(Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",data))).join());
+          }
+          check(digests.size===28,"Duplicate audition audio");
+          summary.samples=digests.size;
+          summary.sampleSeconds=(performance.now()-start)/1000;
+          await log(summary);
+          let link;
+          const stop=await window.__TAURI__.event.listen("qa-voice-link",e=>{link=e.payload});
+          $("moreVoices").click();
+          await wait(()=>$("voiceLibrary").open&&$("vlGrid").children.length===28,"voice dialog");
+          change($("vlStatusFilter"),"extra","change");
+          check($("vlGrid").children.length===18,"Expected 18 optional voices");
+          change($("vlSearch"),"Lily");
+          check($("vlGrid").children.length===1,"Search by name");
+          $("vlGrid").querySelector(".vlSample").click();
+          await wait(()=>$("vlCurrent").textContent==="Lily"&&$("vlAudio").duration>2,"Lily sample");
+          $("vlGrid").querySelector(".vlAction").click();
+          await wait(()=>link?.endsWith("/voices/bf_lily.pt?download=true"),"fixed voice download");
+          check(link.startsWith("https://huggingface.co/hexgrad/Kokoro-82M/resolve/"),"Unexpected download origin");stop();
+          const reject=async(cmd,args)=>{
+            let rejected=false;
+            try{await invoke(cmd,args)}catch{rejected=true}
+            check(rejected,"Accepted unsafe or missing voice in "+cmd);
+          };
+          await reject("download_kokoro_voice",{voiceId:"avatar:../bf_lily"});
+          await reject("narrate",{voiceId:lily,text:"This preset has not been added yet.",pace:1});
+          const original=new Uint8Array(await invoke("qa_sample",{sample:"kokorovoice"}));
+          const altered=original.slice();altered[altered.length-1]^=1;
+          await reject("add_kokoro_voice",altered);
+          await pick("voiceFiles","kokorovoice","custom name.pt");
+          await wait(()=>ids().includes(lily)&&$("vlMessage").textContent.includes("Added Lily"),"verified voice import");
+          check($("reader").value===heart&&$("secondVoice").value==="avatar:am_michael","Import changed speaker choices");
+          check(await invoke("add_kokoro_voice",original)===lily&&ids().length===11,"Duplicate voice");
+          $("vlGrid").querySelector(".vlAction").click();
+          await wait(()=>!$("voiceLibrary").open&&$("reader").value===lily,"select new voice");
+          check($("vlAudio").paused,"Sample kept playing");
+          change($("reader"),heart,"change");
+          change($("startDesign"),"presenter","change");
+          change($("script"),"A short walk across campus brings us to the library.");
+          const begin=performance.now();
+          $("make").click();await readyOrError(ready,"Kokoro narration",140);
+          summary.renderSeconds=(performance.now()-begin)/1000;
+          await saveCopy(title);
+          const row=(await invoke("recent")).find(x=>x.title===title);
+          const p=await invoke("load_project",{project:row.id,previous:false});
+          check(p.cards[0].voiceId===heart,"Wrong default speaker saved");
+          summary.take=p.cards[0].take;
+          summary.heart=await duration(await invoke("get_take",{project:row.id,digest:summary.take}));
+          summary.lily=await duration(await invoke("narrate",{voiceId:lily,text:"The last train for London departs at eight.",pace:.85}));
+          summary.george=await duration(await invoke("narrate",{voiceId:"avatar:bm_george",text:"That is our final stop today.",pace:1.15}));
+        }
+      }
     }else if(step==="voice"){
       const selected=Array.from($("reader").options).find(o=>o.value&&!o.value.startsWith("avatar:")&&o.value!=="silent"&&o.text.includes("en-US"));
       check(selected,"Windows voice required");

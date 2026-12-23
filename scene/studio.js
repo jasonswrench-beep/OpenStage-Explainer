@@ -3,6 +3,7 @@ import {recentDetails,renderRecovery} from "./recovery.js";
 import {maxSeconds,maxMs,maxScenes,withinDuration,tooLong,checkedSampleCount} from "./duration.js";
 import {installNavigation,markCurrent,labelScene,focusScript,focusControl} from './firstUse.js';
 import {chooseStartingCast} from './startCast.js';
+import {kokoro,preferredReader,previewLine,readerGroups,readerLabel} from './voiceChoices.js';
 import {backgroundPanel} from './backgroundPanel.js';
 import {validateBackgrounds} from './backgroundAssets.js';
 import {checkPropMedia,propIds,propPicture,sceneMedia,mergePictures} from './media.js';
@@ -247,7 +248,7 @@ async function prepare(index=0,generate=false){
     if(generate)await checkpoint();
     let samples=0;
     for(const [i,c] of project.cards.entries()){
-      abort.signal.throwIfAborted();status(i===0&&!c.take&&c.voiceId?.startsWith("avatar:")?"Starting the offline Avatar voice. This can take a few seconds.":"Preparing scene "+(i+1)+" of "+project.cards.length+"…");
+      abort.signal.throwIfAborted();status(i===0&&!c.take&&kokoro(c.voiceId)?"Loading Kokoro on this computer. The first reading can take up to a minute.":"Preparing scene "+(i+1)+" of "+project.cards.length+"…");
       await loadTake(c);abort.signal.throwIfAborted();
       samples+=clips.get(c.take).length+Math.round((c.hold||0)*rate/1000);
       if(samples>rate*maxSeconds)throw Error(tooLong);
@@ -266,7 +267,7 @@ wire("make",async()=>{
   if(track){try{await createRecording(track)}catch(e){notice(String(e),true)}return}
   await readersReady;
   if(!input("reader").value)throw Error("Choose an available voice before making a new lesson.");
-  audition.pause();
+  stopVoiceSample();
   const source=script.value;
   const result=buildPairedDraft()??(namedMode()?dialogue(source,input("columns").checked,false):plan(source,input("columns").checked));
   designNewLesson(result.cards,result);applyPairedSpeakers(result.cards);for(const card of result.cards)assignReader(card);
@@ -662,6 +663,41 @@ function pictureBrowser(){
  filter.oninput=refresh;
 }
 const choices=["reader","sceneReader"];
+let auditionRequest=0;
+function stopVoiceSample(){auditionRequest++;audition.pause()}
+function updateReaderHint(){
+ const main=el("reader"),id=main.value;
+ el("narration").querySelector("summary").textContent="Choose a voice and speed"+
+   (kokoro(id)?" · "+main.selectedOptions[0].text.split(" · ")[0]+" (Kokoro)":"");
+ el("voiceHint").textContent=kokoro(id)?
+   "Kokoro works offline. The first narration can take up to a minute.":
+   id==="silent"?"New scripts use silent timing. Import audio or record your own voice.":
+   !id?"No voices found. Import audio or open a saved lesson.":
+   Array.from(main.options).some(o=>kokoro(o.value))?"Using a system voice. Choose a Kokoro voice for offline narration.":
+   "Kokoro is unavailable. Using a system voice. Saved narration still plays.";
+}
+async function refreshVoices(){
+ const readers=(await invoke("voices")).filter(([,label])=>!/\bZira\b/i.test(label));
+ const preferred=preferredReader(readers);
+ for(const name of [...choices,"secondVoice","offVoice"]){
+   const list=el(name),old=list.value,role=!choices.includes(name);
+   if(role&&!list.options.length)continue;
+   list.replaceChildren();
+   if(role)list.add(new Option("Same as main voice",""));
+   for(const [label,items] of readerGroups(readers)){
+     if(role&&label==="Timing")continue;
+     const group=document.createElement("optgroup");group.label=label;
+     for(const row of items)group.append(new Option(readerLabel(row),row[0]));
+     list.append(group);
+   }
+   if(role){list.disabled=list.options.length===1;btn(name+"Test").hidden=list.disabled}
+   if(Array.from(list.options).some(o=>o.value===old))list.value=old;
+   else if(!role&&preferred)list.value=preferred[0];
+ }
+ btn("hearVoice").disabled=!preferred;
+ if(!preferred)el("narration").open=true;
+ updateReaderHint();
+}
 function configureVoices(){
  for(const name of choices){
    const list=el                   (name);
@@ -670,21 +706,14 @@ function configureVoices(){
    for(const [label,v] of [["Slower","0.85"],["Normal","1"],["Faster","1.15"]])speed.add(new Option(label,v));
    speed.value="1";
  }
- return invoke            ("voices").then(rows=>{
-   const readers=rows.filter(([,label])=>!/\bZira\b/i.test(label));
-   for(const name of choices){
-     const list=el                   (name);
-     if(name==="reader")list.replaceChildren();
-     for(const [id,label,lang] of readers)list.add(new Option(label.replace(/^Microsoft /,"")+" · "+lang,id));
-   }
-   const main=el                   ("reader");
-   const preferred=readers.find(([id])=>id==="avatar:af_heart")??readers.find(([, ,lang])=>lang==="en-US")??readers[0];
-   if(preferred)main.value=preferred[0];
-   el("voiceHint").textContent=preferred?.[0].startsWith("avatar:")?
-      "Heart and Michael use Avatar’s offline voice engine. The first reading can take a few seconds.":
-      preferred?"New scripts use silent timing. Import audio or record your own voice.":"Install another English voice to narrate new lessons. Saved projects still play.";
-   if(!preferred)el                    ("narration").open=true;
- }).catch(()=>{el("voiceHint").textContent="Could not load voices. You can still open a saved lesson."});
+ el("reader").addEventListener("change",()=>{stopVoiceSample();updateReaderHint()});
+ el("readerPace").addEventListener("change",stopVoiceSample);
+ for(const id of ["secondVoice","offVoice"])el(id).addEventListener("change",stopVoiceSample);
+ el("narration").addEventListener("toggle",()=>{if(!el("narration").open)stopVoiceSample()});
+ return refreshVoices().catch(()=>{
+   el("reader").replaceChildren();btn("hearVoice").disabled=true;
+   el("voiceHint").textContent="Could not load voices. You can still open a saved lesson.";
+ });
 }
 const readersReady=configureVoices();
 function sceneSettings(c     ){
@@ -704,10 +733,11 @@ function setupNarration(){
  wire("hearVoice",async()=>{
    await readersReady;
    if(!input("reader").value)throw Error("Choose a voice first.");
-   const button=btn("hearVoice");button.disabled=true;button.textContent="Preparing…";
+   stopVoiceSample();
+   const token=auditionRequest,button=btn("hearVoice");button.disabled=true;button.textContent="Preparing…";
    try{
-     const bytes=await invoke             ("narrate",{text:"Welcome. Let's explore this idea together.",...settings("reader")});
-     const decoded=await decode(bytes);if(el("home").hidden||busy)return;
+     const bytes=await invoke("narrate",{text:previewLine,preview:true,...settings("reader")});
+     const decoded=await decode(bytes);if(token!==auditionRequest||el("home").hidden||busy)return;
      attach(audition,decoded.getChannelData(0));await audition.play();
    }finally{button.disabled=false;button.textContent="Hear a sample"}
  });
@@ -2507,10 +2537,11 @@ for(const id of ['secondVoice','offVoice'])wire(id+'Test',async()=>{
  if(!voiceId||voiceId==='silent')return;
  const button=btn(id+'Test');button.disabled=true;button.textContent='Preparing…';
  try{
-  audition.pause();
-  const bytes=await invoke             ('narrate',{text:id==='secondVoice'?'What changed about the deadline?':'Listen for the change in timing.',voiceId,pace:config.pace});
+  stopVoiceSample();
+  const token=auditionRequest;
+  const bytes=await invoke('narrate',{text:previewLine,voiceId,pace:config.pace,preview:true});
   const decoded=await decode(bytes);
-  if(el('home').hidden||busy||track)return;
+  if(token!==auditionRequest||el('home').hidden||busy||track)return;
   attach(audition,decoded.getChannelData(0));await audition.play()
  }finally{button.disabled=false;button.textContent='Listen'}
 });

@@ -9,6 +9,7 @@ import subprocess
 import time
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
+from kokoro_kit import STARTER, verify_kit
 
 if not __debug__:
     raise SystemExit("Verification requires Python assertions. Run without -O.")
@@ -23,6 +24,12 @@ program = target / 'openstage-explainer.exe'
 script = (target / 'nsis/x64/installer.nsi').read_text('utf8')
 seven = shutil.which('7z') or Path(os.environ.get('ProgramFiles',r'C:\Program Files')) / '7-Zip/7z.exe'
 resources={target.replace('/','\\'):(root/'src-tauri'/name).resolve() for name,target in cfg['bundle'].get('resources',{}).items()}
+base_count=len(resources)
+speech=verify_kit()
+for name in speech:
+    member='Kokoro\\'+name.replace('/','\\')
+    assert member not in resources
+    resources[member]=STARTER/name
 
 def digest(item):
     # Windows can hold a new executable briefly after the bundler exits.
@@ -42,11 +49,16 @@ def verify(path):
     assert 'Type = Nsis' in listing and 'SubType = NSIS-3 Unicode' in listing
     entries = [row[7:] for row in listing.splitlines() if row.startswith('Path = ')][1:]
     payload=[e for e in entries if not e.startswith('$PLUGINSDIR\\')]
-    assert sorted(payload)==sorted(['openstage-explainer.exe','uninstall.exe',*resources]),entries
+    expected=['openstage-explainer.exe','uninstall.exe',*resources]
+    assert sorted(payload)==sorted(expected),(
+        len(payload),len(expected),sorted(set(payload)-set(expected))[:6],sorted(set(expected)-set(payload))[:6])
     assert all(not Path(name).is_absolute() and '..' not in Path(name).parts for name in entries)
     assert not any('qa\\' in name or 'test.exe' in name.lower() or 'Library' in name for name in entries)
     with TemporaryDirectory(prefix='Unpack setup ',dir=root/'review') as temp:
-        subprocess.run([seven,'x','-y','-o'+temp,path,'openstage-explainer.exe',*resources],check=True,stdout=subprocess.DEVNULL)
+        # The reviewed runtime is much larger than the Windows command-line limit.
+        allowlist=Path(temp)/'members.txt'
+        allowlist.write_text('\n'.join(['openstage-explainer.exe',*resources])+'\n',encoding='utf8')
+        subprocess.run([seven,'x','-y','-scsUTF-8','-o'+temp,path,'@'+str(allowlist)],check=True,stdout=subprocess.DEVNULL)
         sha=digest(Path(temp)/'openstage-explainer.exe')
         for member,original in resources.items():
             assert digest(Path(temp)/member)==digest(original),member
@@ -79,7 +91,9 @@ if resources:
     assert 'NSIS_HOOK_PREINSTALL' in hook and 'Webview2Version' in hook and 'Abort ' in hook
     assert script.index('!include "webview2.nsh"') < script.index('!insertmacro NSIS_HOOK_PREINSTALL') < script.index('; Copy main executable')
     assert len((root/'dist/lesson.txt').read_text('utf8').split())==120
-    assert len(resources)==12 and len(set(resources))==12
+    assert base_count==12 and len(resources)==12+len(speech)
+    assert sum(name.endswith('.pt') for name in resources)==10
+    assert sum(name.startswith('Kokoro\\Previews\\') and name.endswith('.wav') for name in resources)==28
     assert 'Check a video.html' in resources
     assert sum(name.endswith('.osexplain') for name in resources)==4
 assert 'Library' not in script
@@ -103,7 +117,7 @@ report={'name':filename,'version':version,'signed':False,'sha256':before,'bytes'
     'library':r'%LOCALAPPDATA%\OpenStage\Preview 95\Library',
     'verified':'Unpacked application bytes match the release. NSIS script settings inspected.',
     'pending':['Clean install','Installed playback and export','Update','Rollback','Removal and project retention','Signing']}
-print('Verified',filename,before,'with',len(entries),'installer members.')
+print('Verified',filename,before,'with',len(entries),'installer members.',flush=True)
 print('Verified embedded Windows executable',sha)
 
 # Use an explicit file list. Never include the contents of a user's working

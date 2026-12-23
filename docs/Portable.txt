@@ -1,13 +1,16 @@
-OpenStage Explainer for Windows     •     Preview 0.95.5
+OpenStage Explainer for Windows     •     Preview 0.95.6
 Start here
 
-Extract the full Windows-0.95.5 folder. Open OpenStage Explainer.exe on
+Extract the full Windows-0.95.6 folder. Open OpenStage Explainer.exe on
 Windows x64 with WebView2. This is an unsigned evaluation build. Use a
 test profile and synthetic material. Leave Windows protection enabled.
 
 Choose Try a sample and then Preview lesson, or follow Quick start.txt.
-Use an installed English voice to read your own text. The sample
-projects below already include sound.
+Keep the Kokoro folder beside the program. New scripts use Heart.
+Under Choose a voice and speed, choose More voices to compare all 28
+English voices offline. Ten are included. Download opens Hugging Face
+in your browser. Add voice files imports the downloaded .pt files.
+The sample projects below keep their original sound.
 
 In the editor, choose Props beside Backgrounds. Add Service counter,
 then choose More props and add Book stack. Use Stage to move the books

@@ -1,5 +1,5 @@
 param(
-    [Parameter(Mandatory)] [ValidateSet("main","restart","voice","close","coverage","angles","draftlesson","reviselesson","castlesson","castrevise","tour","locations","reopen","film","performance","roundtrip","walk","walkagain","shortfilm","endurance","continuous","retained","props","propreturn")] [string]$Step,
+    [Parameter(Mandatory)] [ValidateSet("main","restart","voice","close","coverage","angles","draftlesson","reviselesson","castlesson","castrevise","tour","locations","reopen","film","performance","roundtrip","walk","walkagain","shortfilm","endurance","continuous","retained","props","propreturn","kokoro","kokororeturn","kokorosaved")] [string]$Step,
     [Parameter(Mandatory)] [ValidatePattern('^run-[0-9]+$')] [string]$Trial
 )
 $ErrorActionPreference="Stop"
@@ -44,7 +44,11 @@ if($Step -in @("shortfilm","endurance")){
 }
 if($Step -eq "voice"){Copy-Item -LiteralPath (Join-Path $workspace "qa\script.docx") -Destination $inputs -Force}
 if($Step -in @("locations","performance","props")){Copy-Item -LiteralPath (Join-Path $workspace "fixtures\Locations-2.osexplain") -Destination $inputs -Force}
-if($Step -in @("roundtrip","walkagain","propreturn")){
+if($Step -eq "kokoro"){
+    $fixture=Join-Path $workspace "ready\Kokoro\Voice\huggingface\hub\models--hexgrad--Kokoro-82M\snapshots\f3ff3571791e39611d31c381e3a41a3af07b4987\voices\bf_lily.pt"
+    Copy-Item -LiteralPath $fixture -Destination $inputs -Force
+}
+if($Step -in @("roundtrip","walkagain","propreturn","kokorosaved")){
     $saved=@(Get-ChildItem -File -LiteralPath (Join-Path $directory "Exports\Projects") -Filter "*.osexplain")
     if($saved.Count -ne 1){throw "Run the matching first phase in this trial."}
     Copy-Item -LiteralPath $saved[0].FullName -Destination (Join-Path $inputs "Performance.osexplain")
@@ -56,10 +60,17 @@ if(!(Test-Path -LiteralPath $exe)){
     throw "Use a fresh trial for a different application binary."
 }
 $profileBefore=$env:WEBVIEW2_USER_DATA_FOLDER
+$voiceBefore=$env:OPENSTAGE_AVATAR_RUNTIME
 try {
+    if($Step -in @("kokoro","kokororeturn")){
+        $env:OPENSTAGE_AVATAR_RUNTIME=if(Test-Path -LiteralPath (Join-Path $run "Kokoro")){$null}else{(Resolve-Path -LiteralPath (Join-Path $workspace "ready/English")).Path}
+    }elseif($Step -eq "kokorosaved"){
+        $env:OPENSTAGE_AVATAR_RUNTIME="no-voice-pack"
+    }
     $env:WEBVIEW2_USER_DATA_FOLDER=Join-Path $run "TestWebView"
     $proc=Start-Process -FilePath $exe -ArgumentList @("--portable","--check=$Step") -WorkingDirectory $run -WindowStyle Hidden -PassThru
 } finally {
+    $env:OPENSTAGE_AVATAR_RUNTIME=$voiceBefore
     $env:WEBVIEW2_USER_DATA_FOLDER=$profileBefore
 }
 $end=(Get-Date).AddMinutes($(if($Step -eq "endurance"){36}else{6}))

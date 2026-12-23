@@ -48,14 +48,16 @@ for (const name of readdirSync("scene")) {
   copyFileSync("scene/"+name,"dist/scene/"+name);
 }
 assert.equal(read("timing.js").trim(),readFileSync("native/timing.js","utf8").replaceAll("\r\n","\n").trim(),"Use matching timing logic in both builds");
-for (const name of ["bridge.js","launch.js","close.js"]) copyFileSync("native/"+name,"dist/scene/"+name);
+for (const name of ["bridge.js","launch.js","close.js","voiceLibrary.js","voiceLibrary.css"]) copyFileSync("native/"+name,"dist/scene/"+name);
 adapt("stage.html",[
   ["PREVIEW 95","WINDOWS "+preview],
   ["Save Project before closing · Includes 52 locations","52 locations · Autosaves on this computer"],
-  ["Import a recording for sound. Scripts alone use silent timing in the browser.","Choose an installed voice to narrate, or import your own audio."],
+  ["Import a recording for sound. Scripts alone use silent timing in the browser.","Choose a voice for offline narration or import your own audio."],
   ["TXT, TSV, SRT or VTT","DOCX, TXT, TSV, SRT or VTT"],
   ['accept=".txt,.tsv,.srt,.vtt"','accept=".docx,.txt,.tsv,.srt,.vtt"'],
-  ['id="hearVoice" hidden','id="hearVoice"'],
+  ['<button id="hearVoice" hidden>Hear a sample</button>','<button id="hearVoice">Hear a sample</button><button type="button" id="moreVoices" hidden aria-haspopup="dialog">More voices</button>'],
+  ['</head>','<link rel="stylesheet" href="./scene/voiceLibrary.css"></head>'],
+  ['</body>',readFileSync("native/voiceLibrary.html","utf8")+'</body>'],
   ["Clearing app or browser data removes them.","Clearing app data removes them."],
   ["Choose location and export","Export to a new folder"],
   ["<summary>Quick start</summary>",
@@ -76,7 +78,6 @@ adapt("studio.js",[
   ["Recovery version kept in this tab.","Recovery version saved on this computer."],
   ["Kept in this tab. Use Save Project before closing.","Saved on this computer. Choose Save Project for a portable copy."],
   ["This tab cannot save the encoding preference.","Could not remember the encoding preference."],
-  ["New scripts use silent timing. Import audio or record your own voice.","Windows reads scripts aloud. Choose Hear a sample to listen."],
   ["Your script is ready. Import narration for sound, or preview with silent timing.","Preview to hear the selected voice and edit your scenes."],
   ["Paste or import a script, import narration, or choose a lesson template.","Paste your script or choose Try a sample to begin."],
   ['resultLine((bundle?"Lesson ZIP exported to ":"Video exported to ")+dir);',
@@ -87,12 +88,12 @@ adapt("studio.js",[
     'wire("folder",()=>invoke("show_export",{movie:false}));\n'+
     'wire("examplesFolder",()=>invoke("show_companion",{item:"examples"}));\n'+
     'for(const id of ["openChecker","checkExport"])wire(id,()=>invoke("show_companion",{item:"checker"}));'],
-  ["if(preferred)main.value=preferred[0];",
-    'if(preferred)main.value=preferred[0];else el("hearVoice").disabled=true;']
 ]);
 const studio="dist/scene/studio.js";
 writeFileSync(studio,readFileSync(studio,"utf8")+`
 import {installCloseGuard} from "./close.js";
+import {setupVoiceLibrary} from "./voiceLibrary.js";
+readersReady.then(()=>setupVoiceLibrary({invoke,previewLine,stopVoiceSample,refreshVoices})).catch(report);
 await installCloseGuard({
   busy:()=>busy||!!activeSync,
   hasImport:()=>!el("home").hidden&&!!(track||pendingText),

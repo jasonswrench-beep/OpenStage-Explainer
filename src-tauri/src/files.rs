@@ -215,29 +215,29 @@ fn open_in_system(target: &Path) -> Result<(), String> {
     Ok(())
 }
 
+#[cfg(windows)]
+#[tauri::command]
+pub fn download_kokoro_voice(app: AppHandle, voice_id: String) -> Result<(), String> {
+    let url = crate::avatar_voice::download_url(&voice_id).ok_or("Unknown Kokoro voice.")?;
+    #[cfg(feature = "qa")]
+    {
+        tauri::Emitter::emit(&app, "qa-voice-link", url).map_err(|e| e.to_string())
+    }
+    #[cfg(not(feature = "qa"))]
+    {
+        let _ = app;
+        open_in_system(Path::new(&url))
+    }
+}
+
 #[tauri::command]
 pub async fn voices() -> Result<Vec<(String, String, String)>, String> {
     tauri::async_runtime::spawn_blocking(|| {
-        let mut rows = crate::voice::available().unwrap_or_default();
         #[cfg(windows)]
-        if crate::avatar_voice::available() {
-            rows.insert(
-                0,
-                (
-                    crate::avatar_voice::MICHAEL.into(),
-                    "Michael".into(),
-                    "Avatar".into(),
-                ),
-            );
-            rows.insert(
-                0,
-                (
-                    crate::avatar_voice::HEART.into(),
-                    "Heart".into(),
-                    "Avatar".into(),
-                ),
-            );
-        }
+        let mut rows = crate::avatar_voice::available();
+        #[cfg(not(windows))]
+        let mut rows = Vec::new();
+        rows.extend(crate::voice::available().unwrap_or_default());
         Ok(rows)
     })
     .await
@@ -248,10 +248,20 @@ pub async fn narrate(
     text: String,
     voice_id: Option<String>,
     pace: Option<f64>,
+    preview: Option<bool>,
 ) -> Result<tauri::ipc::Response, String> {
     let data = tauri::async_runtime::spawn_blocking(move || {
         #[cfg(windows)]
+        let voice_id = voice_id.filter(|v| !v.is_empty()).or_else(crate::avatar_voice::default_id);
+        #[cfg(not(windows))]
+        let _ = preview;
+        #[cfg(windows)]
         if let Some(id) = voice_id.as_deref().filter(|v| v.starts_with("avatar:")) {
+            if preview == Some(true) && pace.unwrap_or(1.0) == 1.0 && text == crate::avatar_voice::PREVIEW_LINE {
+                if let Some(clip) = crate::avatar_voice::preview(id) {
+                    return Ok(clip);
+                }
+            }
             return crate::avatar_voice::read(&text, id, pace.unwrap_or(1.0));
         }
         crate::voice::read(text, voice_id, pace)

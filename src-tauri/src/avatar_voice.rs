@@ -1,7 +1,8 @@
-//! Optional trusted local OpenStage speech installation. No path or program
-//! supplied by a lesson ever participates in locating or starting the worker.
+//! The bundled English Kokoro pack is preferred. Existing Avatar IDs remain
+//! stable, including when a project is opened on a machine without the pack.
 use sha2::{Digest, Sha256};
 use std::{
+    collections::BTreeMap,
     fs,
     io::{Read, Write},
     os::windows::process::CommandExt,
@@ -9,67 +10,244 @@ use std::{
     process::{Child, Command, Stdio},
     sync::{
         mpsc::{self, Receiver, Sender},
-        Mutex,
+        Mutex, OnceLock,
     },
     time::Duration,
 };
-pub const HEART: &str = "avatar:af_heart";
-pub const MICHAEL: &str = "avatar:am_michael";
-const OFFLINE:&str="Avatar narration is unavailable. Choose another voice installed here. Saved audio is unchanged.";
+
+const OFFLINE: &str = "Kokoro couldn't read this line. Check the offline voice pack or select another voice. Saved audio is unchanged.";
 const WORKER: &str = include_str!("speech.py");
-fn runtime() -> Option<PathBuf> {
-    // Internal builds may be configured for a particular local Avatar preview.
-    // An empty override explicitly disables sharing for a standalone run.
-    let base = std::env::var_os("OPENSTAGE_AVATAR_RUNTIME")
-        .or_else(|| option_env!("OPENSTAGE_REVIEW_RUNTIME").map(Into::into))
-        .map(PathBuf::from)
-        .or_else(|| {
-            std::env::var_os("LOCALAPPDATA")
-                .map(|p| PathBuf::from(p).join("Programs/OpenStage Avatar/Runtime"))
-        })?;
-    if !base.is_absolute() {
+const HASHES: &str = include_str!("kokoro_voices.json");
+const MODEL: &str = "Voice/huggingface/hub/models--hexgrad--Kokoro-82M/snapshots/f3ff3571791e39611d31c381e3a41a3af07b4987";
+pub const PREVIEW_LINE: &str = "Welcome to campus! Let's start at the library.";
+const DOWNLOADS:&str="https://huggingface.co/hexgrad/Kokoro-82M/resolve/f3ff3571791e39611d31c381e3a41a3af07b4987/voices";
+static ADDITIONS: OnceLock<PathBuf> = OnceLock::new();
+
+pub fn set_library(library: &Path) {
+    let _ = ADDITIONS.set(library.join("Kokoro Voices"));
+}
+
+fn catalogue() -> &'static BTreeMap<String, String> {
+    static VOICES: OnceLock<BTreeMap<String, String>> = OnceLock::new();
+    VOICES.get_or_init(|| serde_json::from_str(HASHES).expect("built-in voice manifest"))
+}
+
+struct Runtime {
+    root: PathBuf,
+    voices: Vec<&'static str>,
+}
+
+fn matches_file(path: &Path, digests: &[&str]) -> bool {
+    let Ok(info) = fs::metadata(path) else {
+        return false;
+    };
+    if !info.is_file() || info.len() > 16 * 1024 * 1024 {
+        return false;
+    }
+    let Ok(bytes) = fs::read(path) else {
+        return false;
+    };
+    let digest = format!("{:x}", Sha256::digest(bytes));
+    digests.contains(&digest.as_str())
+}
+
+fn inspect(root: PathBuf) -> Option<Runtime> {
+    if !root.is_absolute() {
         return None;
     }
-    let model=base.join("Voice/huggingface/hub/models--hexgrad--Kokoro-82M/snapshots/f3ff3571791e39611d31c381e3a41a3af07b4987");
-    if ![
-        "config.json",
-        "kokoro-v1_0.pth",
-        "voices/af_heart.pt",
-        "voices/am_michael.pt",
-    ]
-    .iter()
-    .all(|s| model.join(s).is_file())
+    let folder = root.join(MODEL);
+    // The worker verifies the full 327 MB model before loading its weights.
+    if fs::metadata(folder.join("kokoro-v1_0.pth")).ok()?.len() != 327212226
+        || !matches_file(
+            &folder.join("config.json"),
+            &["5abb01e2403b072bf03d04fde160443e209d7a0dad49a423be15196b9b43c17f"],
+        )
     {
         return None;
     }
-    let python = base.join("Speech");
-    for (name, digest) in [
-        (
-            "python.exe",
-            "4d6f5f81a4bca11191c4c7c6b43632694d0a4ce74e068619d8fdc161d469859a",
-        ),
-        (
-            "python312._pth",
+    let bin = root.join("Speech");
+    if !matches_file(
+        &bin.join("python.exe"),
+        &["4d6f5f81a4bca11191c4c7c6b43632694d0a4ce74e068619d8fdc161d469859a"],
+    ) || !matches_file(
+        &bin.join("python312.dll"),
+        &["9a0e3435aaa680d868150f87ab3e388ad2eebc22f87e036155c7b4eda8cd2120"],
+    ) || !matches_file(
+        &bin.join("python312._pth"),
+        &[
             "b0b5698f33f720a4bfed1049c19bc9d11bd5fe0e64538a9995c1fb1c6b46f36b",
-        ),
-        (
-            "python312.dll",
-            "9a0e3435aaa680d868150f87ab3e388ad2eebc22f87e036155c7b4eda8cd2120",
-        ),
-    ] {
-        let path = python.join(name);
-        if fs::metadata(&path).ok()?.len() > 16 * 1024 * 1024
-            || format!("{:x}", Sha256::digest(fs::read(path).ok()?)) != digest
-        {
-            return None;
-        }
+            "e5d211d53612cfbc89d46181adc8e7277e6895895b49d5e051f3eb6e190ef2e6",
+        ],
+    ) || !bin.join("python312.zip").is_file()
+        || !root
+            .join("Voice/site-packages/kokoro/pipeline.py")
+            .is_file()
+    {
+        return None;
     }
-    Some(python)
-}
-pub fn available() -> bool {
-    runtime().is_some()
+    // Never use a name from a project to construct a filesystem path.
+    let mut voices: Vec<_> = catalogue()
+        .iter()
+        .filter(|(key, digest)| {
+            matches_file(
+                &folder.join("voices").join(format!("{key}.pt")),
+                &[digest.as_str()],
+            )
+        })
+        .map(|(key, _)| key.as_str())
+        .collect();
+    voices.sort_by_key(|id| match *id {
+        "af_heart" => 0,
+        "am_michael" => 1,
+        _ => 2,
+    });
+    (!voices.is_empty()).then_some(Runtime { root, voices })
 }
 
+fn locate() -> Option<Runtime> {
+    // An explicit override is also how QA exercises standalone fallback.
+    if let Some(path) = std::env::var_os("OPENSTAGE_AVATAR_RUNTIME") {
+        return inspect(path.into());
+    }
+    let bundled = std::env::current_exe()
+        .ok()
+        .and_then(|exe| exe.parent().map(|p| p.join("Kokoro")));
+    let installed = std::env::var_os("LOCALAPPDATA")
+        .map(|p| PathBuf::from(p).join("Programs/OpenStage Avatar/Runtime"));
+    let preview = option_env!("OPENSTAGE_REVIEW_RUNTIME").map(PathBuf::from);
+    [bundled, installed, preview]
+        .into_iter()
+        .flatten()
+        .find_map(inspect)
+}
+
+fn runtime() -> Option<&'static Runtime> {
+    static ACTIVE: OnceLock<Option<Runtime>> = OnceLock::new();
+    ACTIVE.get_or_init(locate).as_ref()
+}
+
+fn entry(key: &str) -> (String, String, String) {
+    let (_, name) = key.split_once('_').expect("voice key");
+    let mut label = name.to_owned();
+    label[..1].make_ascii_uppercase();
+    let english = if key.starts_with('b') {
+        "en-GB"
+    } else {
+        "en-US"
+    };
+    (format!("avatar:{key}"), label, english.to_owned())
+}
+
+fn installed(pack: &Runtime, key: &str) -> bool {
+    if pack.voices.contains(&key) {
+        return true;
+    }
+    let Some(base) = ADDITIONS.get() else {
+        return false;
+    };
+    catalogue()
+        .get(key)
+        .is_some_and(|digest| matches_file(&base.join(format!("{key}.pt")), &[digest]))
+}
+
+pub fn available() -> Vec<(String, String, String)> {
+    let Some(pack) = runtime() else { return vec![] };
+    let mut voices: Vec<_> = catalogue()
+        .keys()
+        .filter(|key| installed(pack, key))
+        .map(|key| entry(key))
+        .collect();
+    voices.sort_by_key(|row| if row.0 == "avatar:af_heart" { 0 } else { 1 });
+    voices
+}
+
+pub fn default_id() -> Option<String> {
+    runtime()?.voices.first().map(|key| format!("avatar:{key}"))
+}
+
+fn known_key(id: &str) -> Option<&'static str> {
+    let key = id.strip_prefix("avatar:")?;
+    catalogue().get_key_value(key).map(|(k, _)| k.as_str())
+}
+
+/// Every download goes to the reviewed revision. The caller supplies only an ID.
+pub fn download_url(id: &str) -> Option<String> {
+    let key = known_key(id)?;
+    Some(format!("{DOWNLOADS}/{key}.pt?download=true"))
+}
+
+#[tauri::command]
+pub fn kokoro_catalog() -> Vec<(String, String, String, bool)> {
+    let Some(pack) = runtime() else { return vec![] };
+    catalogue()
+        .keys()
+        .map(|key| {
+            let (id, label, lang) = entry(key);
+            let sample = pack.root.join("Previews").join(format!("{key}.wav"));
+            (id, label, lang, sample.is_file())
+        })
+        .collect()
+}
+
+fn identify(data: &[u8]) -> Result<&'static str, String> {
+    let invalid = "Choose an original English Kokoro .pt file from More voices.";
+    if !(500_000..=540_000).contains(&data.len()) {
+        return Err(invalid.into());
+    }
+    let hash = format!("{:x}", Sha256::digest(data));
+    catalogue()
+        .iter()
+        .find(|(_, digest)| **digest == hash)
+        .map(|(k, _)| k.as_str())
+        .ok_or_else(|| invalid.into())
+}
+
+// Do not trust file names, caller-supplied paths or extensions. Unknown data
+// is never written and never reaches Python. Save outside the program folder.
+#[tauri::command]
+pub fn add_kokoro_voice(request: tauri::ipc::Request<'_>) -> Result<String, String> {
+    let tauri::ipc::InvokeBody::Raw(data) = request.body() else {
+        return Err("Choose a Kokoro .pt file.".into());
+    };
+    let key = identify(data)?;
+    let pack = runtime().ok_or(OFFLINE)?;
+    let id = format!("avatar:{key}");
+    if installed(pack, key) {
+        return Ok(id);
+    }
+    let folder = ADDITIONS.get().ok_or(OFFLINE)?;
+    fs::create_dir_all(folder).map_err(|_| "Could not create your Kokoro Voices folder.")?;
+    let name = folder.join(format!("{key}.pt"));
+    let mut file = fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&name)
+        .map_err(|_| {
+            format!("Check access to the Kokoro Voices folder and any existing {key}.pt file.")
+        })?;
+    if file.write_all(data).and_then(|_| file.sync_all()).is_err() {
+        drop(file);
+        let _ = fs::remove_file(&name);
+        return Err("Could not finish saving this voice. Check free space and try again.".into());
+    }
+    Ok(id)
+}
+
+// Only normal-speed auditions may use the prerendered clip. User scripts and
+// edited scenes always use the selected voice's actual synthesis worker.
+pub fn preview(id: &str) -> Option<Vec<u8>> {
+    let key = known_key(id)?;
+    let pack = runtime()?;
+    let path = pack.root.join("Previews").join(format!("{key}.wav"));
+    if !(44..=540_000).contains(&fs::metadata(&path).ok()?.len()) {
+        return None;
+    }
+    let bytes = fs::read(path).ok()?;
+    if bytes.get(..4) != Some(b"RIFF") || bytes.get(8..12) != Some(b"WAVE") {
+        return None;
+    }
+    Some(bytes)
+}
 struct Request {
     json: Vec<u8>,
     reply: Sender<Result<Vec<u8>, String>>,
@@ -87,8 +265,12 @@ impl Drop for Service {
 static SERVICE: Mutex<Option<Service>> = Mutex::new(None);
 
 fn start(dir: &Path) -> std::io::Result<Service> {
-    let mut child = Command::new(dir.join("python.exe"))
-        .args(["-I", "-B", "-u", "-c", WORKER])
+    let mut command = Command::new(dir.join("python.exe"));
+    command.args(["-I", "-B", "-u", "-c", WORKER, HASHES]);
+    if let Some(extra) = ADDITIONS.get() {
+        command.arg(extra);
+    }
+    let mut child = command
         .current_dir(dir)
         .creation_flags(0x08000000)
         .stdin(Stdio::piped())
@@ -131,19 +313,22 @@ fn start(dir: &Path) -> std::io::Result<Service> {
     })
 }
 pub fn read(text: &str, id: &str, pace: f64) -> Result<Vec<u8>, String> {
-    let voice = match id {
-        HEART => "af_heart",
-        MICHAEL => "am_michael",
-        _ => return Err(OFFLINE.into()),
-    };
+    let voice = known_key(id).ok_or(OFFLINE)?;
     if text.trim().is_empty() || text.len() > 4096 || !(0.75..=1.25).contains(&pace) {
         return Err("Use a short sentence and a supported speed.".into());
+    }
+    let pack = runtime().ok_or(OFFLINE)?;
+    if !installed(pack, voice) {
+        return Err(format!(
+            "Add {} under More voices or choose an installed voice. Saved audio is unchanged.",
+            entry(voice).1
+        ));
     }
     let json = serde_json::to_vec(&(text, voice, pace)).map_err(|_| OFFLINE)?;
     let mut guard = SERVICE.lock().map_err(|_| OFFLINE)?;
     for _ in 0..2 {
         if guard.is_none() {
-            *guard = Some(start(&runtime().ok_or(OFFLINE)?).map_err(|_| OFFLINE)?)
+            *guard = Some(start(&pack.root.join("Speech")).map_err(|_| OFFLINE)?)
         }
         let (reply, rx) = mpsc::channel();
         if guard
@@ -175,7 +360,36 @@ mod tests {
     #[test]
     fn rejects_unknown_voice_or_bad_speed_before_launch() {
         assert!(read("words", "avatar:unknown", 1.).is_err());
-        assert!(read("words", HEART, 2.).is_err());
-        assert!(read(" ", MICHAEL, 1.).is_err());
+        assert!(read("words", "avatar:af_heart", 2.).is_err());
+        assert!(read(" ", "avatar:am_michael", 1.).is_err());
+        assert!(known_key("avatar:../../voice").is_none());
+        assert!(known_key("bf_alice").is_none());
+        assert!(preview("avatar:../invalid").is_none());
+        assert!(download_url("avatar:af_heart?redirect=elsewhere").is_none());
+        assert!(download_url("avatar:bf_lily")
+            .unwrap()
+            .ends_with("/voices/bf_lily.pt?download=true"));
+        assert!(identify(&[1; 10]).is_err());
+        assert!(identify(&vec![0; 523440]).is_err());
+    }
+    #[test]
+    fn english_voice_ids_labels_and_accents_are_stable() {
+        let mut count = [0, 0];
+        for (key, hash) in catalogue() {
+            let (id, name, lang) = entry(key);
+            assert_eq!(known_key(&id), Some(key.as_str()));
+            assert!(hash.len() == 64 && hash.bytes().all(|c| c.is_ascii_hexdigit()));
+            assert!(key[3..].bytes().all(|b| b.is_ascii_lowercase()));
+            assert_eq!(name.to_lowercase(), key[3..]);
+            count[match lang.as_str() {
+                "en-US" => 0,
+                "en-GB" => 1,
+                _ => panic!("language"),
+            }] += 1;
+        }
+        assert_eq!(count, [20, 8]);
+        assert_eq!(entry("af_heart").1, "Heart");
+        assert_eq!(entry("am_michael").1, "Michael");
+        assert_eq!(entry("bm_george").2, "en-GB");
     }
 }

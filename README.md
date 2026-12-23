@@ -1,12 +1,12 @@
 # OpenStage Explainer for Windows
 
-**Private preview 0.95.5 · Windows x64**
+**Private preview 0.95.6 · Windows x64**
 
 Turn a script or voice recording into an editable, narrated lesson. Choose a presenter and setting, adjust individual scenes, and export a captioned MP4 or an offline lesson ZIP.
 
 ## Try a lesson
 
-1. Use a Windows x64 computer with Microsoft Edge WebView2. Choose an installed English voice for a new script or use a narrated example. The installer and portable ZIP are unsigned evaluation builds.
+1. Use a Windows x64 computer with Microsoft Edge WebView2. The installer and portable ZIP are unsigned evaluation builds.
 2. Run the per-user installer or extract the entire portable ZIP and open **OpenStage Explainer.exe**. Both packages include the examples and local video checker.
 3. Choose **Try a sample** and **Preview lesson**. For the longer examples, expand **Quick start** at the top and choose **Open examples folder**. Use `Lesson.txt` to start from a script, or open `Olive/First-draft.osexplain` in the editor. Compare scene 10 with `Olive/Revised-lesson.osexplain`.
 4. Choose **Save Project** to keep an editable copy. Choose **Export Video**, then **Check Video** to inspect the MP4, SRT, VTT and transcript together in Chrome or Edge. Listen to the result to check pronunciation and meaning.
@@ -21,7 +21,9 @@ Turn a script or voice recording into an editable, narrated lesson. Choose a pre
 
 ## Narration
 
-Windows speech synthesis reads your script using an installed English voice. If the compatible OpenStage Avatar runtime is present, the voice selector also offers the local Kokoro-82M voices Heart and Michael. You can import a recording. Saved lessons retain the audio for playback on another computer.
+The Windows package starts new scripts with **Heart**. Expand **Choose a voice and speed** to change the narrator. **Hear a sample** plays a short line. **More voices** lets you compare 28 English Kokoro voices offline. Ten voices are included, with Michael as the initial second speaker in dialogue.
+
+For an optional voice, choose **Download** to open the [official Kokoro files](https://huggingface.co/hexgrad/Kokoro-82M/tree/f3ff3571791e39611d31c381e3a41a3af07b4987/voices) in your browser. Select the downloaded `.pt` file with **Add voice files**, then choose **Use**. The local editor verifies each file. You can also select a system voice or bring your own recording. Saved audio continues to play on computers without the voice.
 
 ## Build from this checkout
 
@@ -33,13 +35,13 @@ npm test
 npm run desktop
 ```
 
-The executable is `src-tauri/target/release/openstage-explainer.exe`. For just the NSIS installer, run `npm run installer`. For the paired Windows tests, installer verification and portable ZIP use the [Windows procedure](docs/Windows.md). Packages, generated exports, local draft libraries and recordings made during testing stay outside source control.
+The executable is `src-tauri/target/release/openstage-explainer.exe`. The speech runtime stays outside source control. A bare development build can use a separately installed OpenStage Avatar runtime or Windows speech. Follow the [Windows procedure](docs/Windows.md#prepare-the-windows-voice-pack) to stage the starter voices and verify both packages. Packages, exports, draft libraries and test recordings stay outside source control.
 
 The desktop build stages `scene/stage.html` with the native bridge and close handler from `native/`. It verifies 52 included locations, 61 illustrations and their thumbnails, the bundled actor data and four example projects. It builds the offline checker from `tools/video-check/` with the same pinned Mediabunny version. The older sample in `src/` is retained for regression tests. Start the Windows executable to use the full editor.
 
 ## Where your work goes
 
-Previews 0.95.0 through 0.95.5 share the library at `%LOCALAPPDATA%\OpenStage\Preview 95\Library`. Exported files normally go under `Videos\OpenStage Explainer`. Keep separate copies of editable projects and their exports. Check earlier projects for edits applied to the wrong scene in Preview 94 or 0.95.0.
+Previews 0.95.0 through 0.95.6 share the library at `%LOCALAPPDATA%\OpenStage\Preview 95\Library`. Exported files normally go under `Videos\OpenStage Explainer`. Keep separate copies of editable projects and their exports. Check earlier projects for edits applied to the wrong scene in Preview 94 or 0.95.0.
 
 Choose **Recovery** beside a recent project to see which version changed a scene. **Open as a copy** creates an independent project with its media. If a file is damaged, use an earlier complete version or recover just the saved script. That draft can predate scene edits. See [recovering a lesson and changing versions](docs/Windows.md#recovery-and-rollback) before a rollback.
 

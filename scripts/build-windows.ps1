@@ -25,7 +25,9 @@ try {
     node scripts/verify-embedded.mjs
     if ($LASTEXITCODE) { throw 'The two binaries do not share the tested editor.' }
     if ($Package) {
-        & .\node_modules\.bin\tauri.cmd bundle --bundles nsis --ci --no-sign --no-binary-patching
+        python scripts/kokoro_kit.py --verify
+        if ($LASTEXITCODE) { throw 'Prepare the reviewed starter voices before packaging the Windows preview.' }
+        & .\node_modules\.bin\tauri.cmd bundle --bundles nsis --ci --no-sign --no-binary-patching --config src-tauri/tauri.kokoro.conf.json
         if ($LASTEXITCODE) { throw 'Installer bundling failed.' }
         python scripts/verify-setup.py
         if ($LASTEXITCODE) { throw 'Installer or portable verification failed.' }
