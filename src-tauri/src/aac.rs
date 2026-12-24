@@ -21,12 +21,19 @@ struct Format {
     reserved: u32,
 }
 #[repr(C)]
-struct Buffers {
-    count: u32,
+struct Buffer {
     channels: u32,
     bytes: u32,
     data: *mut c_void,
 }
+#[repr(C)]
+struct Buffers {
+    count: u32,
+    first: Buffer,
+}
+// As Apple lays them out: a list's first buffer starts on an 8-byte boundary.
+const _: () = assert!(std::mem::offset_of!(Buffers, first) == 8 && size_of::<Buffers>() == 24);
+const _: () = assert!(size_of::<Format>() == 40 && size_of::<Packet>() == 16);
 #[repr(C)]
 #[derive(Default)]
 struct Packet {
@@ -100,9 +107,9 @@ extern "C" fn supply(_: Converter, count: *mut u32, out: *mut Buffers, _: *mut *
     sound.lent.extend_from_slice(&sound.waiting[sound.read..sound.read + take]);
     sound.read += take;
     *count = take as u32;
-    out.channels = 1;
-    out.bytes = (take * 4) as u32;
-    out.data = sound.lent.as_mut_ptr().cast();
+    out.first.channels = 1;
+    out.first.bytes = (take * 4) as u32;
+    out.first.data = sound.lent.as_mut_ptr().cast();
     if take == 0 && !sound.ended {
         WAITING
     } else {
@@ -157,7 +164,10 @@ impl Encoder {
         loop {
             let mut count = 1;
             let mut described = Packet::default();
-            let mut out = Buffers { count: 1, channels: 1, bytes: self.largest as u32, data: packet.as_mut_ptr().cast() };
+            let mut out = Buffers {
+                count: 1,
+                first: Buffer { channels: 1, bytes: self.largest as u32, data: packet.as_mut_ptr().cast() },
+            };
             let user = ptr::from_mut(&mut *self.sound).cast();
             let said = unsafe {
                 AudioConverterFillComplexBuffer(self.converter, supply, user, &mut count, &mut out, &mut described)
