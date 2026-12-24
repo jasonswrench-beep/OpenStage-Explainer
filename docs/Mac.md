@@ -9,6 +9,7 @@ For Apple silicon Macs with macOS 13.3 or later. Open the `.dmg`, drag **OpenSta
 - The library is at `~/Library/Application Support/OpenStage/Explainer/Library`.
 - The keyboard shortcuts use Command. The list inside the editor still says Ctrl.
 - Before macOS 26, WebKit can compress video but not sound. There Apple's own encoder does it (`src-tauri/src/aac.rs`, `native/macSound.js`).
+- WebKit labels the colors of its video as full range although it writes video range. `native/macVideo.js` corrects the label from the video itself, so the movie is not dim.
 
 ## How it is built
 
