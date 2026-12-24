@@ -16,7 +16,7 @@ test("a Mac video without a written range is labelled as video range",()=>{
 });
 test("a range the encoder wrote is kept",()=>{
   // Baseline 1080p with video_full_range_flag set.
-  const bits="1"+"1"+"1"+"1"+"010"+"0"+"0000001111000"+"0000001000100"+"1"+"1"+"0"+"1"+"0"+"0"+"1"+"101";
+  const bits="1"+"1"+"1"+"1"+"010"+"0"+"0000001111000"+"0000001000100"+"1"+"1"+"0"+"1"+"0"+"0"+"1"+"101"+"1";
   const body=bits.padEnd(Math.ceil(bits.length/8)*8,"0").match(/.{8}/g).map(b=>parseInt(b,2));
   const set=[0x67,66,0,40,...body];
   assert.equal(fullRange(Uint8Array.from([1,66,0,40,255,225,0,set.length,...set])),true);
