@@ -1,7 +1,7 @@
-OpenStage Explainer for Windows     •     Version 1.0.0
+OpenStage Explainer for Windows     •     Version 1.0.1
 Start here
 
-Extract the full Windows-1.0.0 folder. Open OpenStage Explainer.exe on
+Extract the full Windows-1.0.1 folder. Open OpenStage Explainer.exe on
 Windows x64 with WebView2. Leave Windows protection enabled. OpenStage
 Author works with the installed program, not with this copy.
 

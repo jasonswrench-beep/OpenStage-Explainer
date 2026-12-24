@@ -1,4 +1,4 @@
-# OpenStage Explainer 1.0.0 for Windows
+# OpenStage Explainer 1.0.1 for Windows
 
 The two x64 packages contain the same editor, 52 locations, 61 illustrated props, 24 classic tools, four narrated projects, practice script, offline checker and license notices. The portable ZIP adds a guide and file checksums. The per-user installer checks for the WebView2 Runtime and stops with instructions if it is missing. Setup does not download a runtime.
 
@@ -84,7 +84,7 @@ Author starts `openstage-explainer.exe --author <session folder>` and waits for 
 
 The 0.95.3 setup blocks in-place unattended downgrades when it detects a newer registered release. Older installers keep their own behavior. In particular, running 0.95.1 with `/S` over 0.95.2 can report success but leave the four narrated examples, laptop test and video checker behind. Reinstall the matching newer version, uninstall it with data retained, then install 0.95.1. Do not delete an entire installation folder to fix this.
 
-Version 1.0.0 installs beside **OpenStage Explainer Preview** instead of replacing it. Both use the same library and preferences. See [moving from the Preview](release-notes/1.0.0.md#moving-from-openstage-explainer-preview).
+Version 1.0.1 installs beside **OpenStage Explainer Preview** instead of replacing it. Both use the same library and preferences. See [moving from the Preview](release-notes/1.0.0.md#moving-from-openstage-explainer-preview).
 
 ## 0.95.3 Windows test results
 

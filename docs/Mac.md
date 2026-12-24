@@ -1,4 +1,4 @@
-# OpenStage Explainer 1.0.0 for Mac
+# OpenStage Explainer 1.0.1 for Mac
 
 For Apple silicon Macs with macOS 13.3 or later. Open the `.dmg`, drag **OpenStage Explainer** into Applications and open it. The [quick start](Quick-start-mac.txt) and [local data](Local-data-mac.txt) guides are also inside the app: **Quick start > Open examples folder** copies them, with the examples, to `Movies/OpenStage Explainer/Examples`.
 

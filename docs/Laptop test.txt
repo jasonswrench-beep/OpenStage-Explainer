@@ -1,4 +1,4 @@
-OpenStage Explainer    •    Version 1.0.0
+OpenStage Explainer    •    Version 1.0.1
 Test a laptop with the same lesson
 
 Use this sheet for a supervised technical test. Keep it and the examples

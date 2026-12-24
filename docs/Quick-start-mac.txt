@@ -1,4 +1,4 @@
-OpenStage Explainer for Mac     •     Version 1.0.0
+OpenStage Explainer for Mac     •     Version 1.0.1
 Make a captioned lesson
 
 For a first lesson, choose Try a sample and then Preview lesson. To

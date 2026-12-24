@@ -11,7 +11,7 @@ scripts, voice recordings, pictures, names typed for speakers, timing and
 lesson notes. WebView2 also stores local preferences in its own profile.
 The library is separate from the setup directory. Removing the app is
 designed to leave this library and your exported work in place.
-Version 1.0.0 and previews from 0.95.0 on share this library, which
+Version 1.0.1 and previews from 0.95.0 on share this library, which
 keeps its older folder name. They also share their preferences.
 
 Recovery keeps up to five verified project saves per lesson. Damaged

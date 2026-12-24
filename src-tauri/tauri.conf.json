@@ -1,6 +1,6 @@
 {
   "productName": "OpenStage Explainer",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "identifier": "com.openstageauthor.explainer.preview95",
   "build": {
     "frontendDist": "../dist",
