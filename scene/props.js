@@ -37,10 +37,13 @@ export function addProp(s,kind,media){
  if(kind==='Image'){p.mediaId=media.id;p.text=media.name;p.size=75}
  items.push(p);return p
 }
+// Square and portrait frames show a narrower stage with smaller props. Lift
+// shrinks with them, so that an object stays on the counter it was placed on.
+export const propScale=W=>Math.min(1,W/510);
 export function propPosition(p,W,background){
  const {back,span}=propRange(background);
- const depth=p.z/100,floor=back+span*depth;
- return {k:p.id,prop:p,x:W*p.x/100,y:floor-3*(p.lift||0),size:(.73+.38*depth)*p.size/100*Math.min(1,W/510),
+ const depth=p.z/100,floor=back+span*depth,scale=propScale(W);
+ return {k:p.id,prop:p,x:W*p.x/100,y:floor-3*(p.lift||0)*scale,size:(.73+.38*depth)*p.size/100*scale,
   order:(p.front?1000:p.behind?-1000:0)+floor-.1}
 }
 export function splitProps(source,part,cut,second){

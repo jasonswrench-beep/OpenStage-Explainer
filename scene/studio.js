@@ -1642,7 +1642,7 @@ function installPairedPlanner(){
 
 installPairedPlanner();installSceneRevision();void installNarrationDraft();pictureBrowser();setupNarration();starters();
 
-import {splitMarks,capture,applySetup,validShelf} from "./director.js";
+import {splitMarks,capture,applySetup,reuseSetup,validShelf} from "./director.js";
 import {mediaPanel,brandPanel,overlayPanel,motionPanel,clipLength} from "./director.js";
 import {audioMixerPanel,addSoundtrack,narrationScale,validSoundtrack,maxMusicSeconds} from "./director.js";
 import {accessibleTranscript,captionDefaults,validCaptionDisplay} from "./director.js";
@@ -2298,12 +2298,19 @@ btn("createCard").onclick=()=>ask("Add a scene","Type a short line or add a sile
   const text=line.value.trim().replace(/\s+/g," ");
   if(!text||text.length>157||text.split(/\s+/).length>25)throw Error("Enter a line up to 25 words and 157 characters.");
   const c=plan("|"+text.replaceAll("|"," "),true).cards[0];
+  let reused=false;
   if(keep.checked){
     let setup                 ;
     try{setup=capture(project.cards[current],current)}catch{}
-    if(setup)applySetup(c,setup);
+    if(setup){
+     applySetup(c,setup);
+     // The location is stored beside the setup, and the clothes are already right.
+     const {background}=project.cards[current];
+     if(background)c.background=structuredClone(background);
+     reused=true
+    }
   }
-  applyCastLook(c,current,project.castAssignments);
+  if(!reused)applyCastLook(c,current,project.castAssignments);
   if(!voiceChoice.value){c.continuous=true;c.origin="import";c.heading=text.slice(0,45)}
   else{
    const preferred=castVoice(c,current,project.castAssignments);
@@ -2368,7 +2375,7 @@ btn("useSet").onclick=()=>{
    const n=list.selectedIndex;
    if(scope.selectedIndex===3){remember();shelf.splice(n,1);soon();feedback("Setup removed.");return}
    const cards=structuredClone(project.cards);
-   cards.forEach((c,i)=>{if(i===current||scope.selectedIndex===2||(scope.selectedIndex===1&&i>current))applySetup(c,shelf[n].setup)});
+   cards.forEach((c,i)=>{if(i===current||scope.selectedIndex===2||(scope.selectedIndex===1&&i>current))reuseSetup(c,i,shelf[n].setup)});
    commitScenes(cards,current,"Stage setup applied.")
   }
  })

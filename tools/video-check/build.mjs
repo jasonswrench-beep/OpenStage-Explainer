@@ -16,11 +16,12 @@ for (const [example, hash] of Object.entries(manifest.examples)) {
 }
 
 const actions = text("inspectUI.js").replace("__FIXTURES__", () => JSON.stringify(manifest.expectations));
+const { version } = JSON.parse(text("../../package.json"));
 const html = text("inspect.html")
-  .replace("<!--BRAND-->", () => text("brand.html").trim())
+  .replace("<!--BRAND-->", () => text("brand.html").trim().replace("__VERSION__", version))
   .replace("<!--LIBRARY-->", () => library.toString("base64"))
   .replace("<!--SCRIPT-->", () => text("inspect.mjs") + "\n" + actions);
-assert.doesNotMatch(html, /__FIXTURES__|<!--(?:BRAND|LIBRARY|SCRIPT)-->/);
+assert.doesNotMatch(html, /__(?:FIXTURES|VERSION)__|<!--(?:BRAND|LIBRARY|SCRIPT)-->/);
 mkdirSync(local("output/"), { recursive: true });
 writeFileSync(local("output/Check a video.html"), html);
 console.log("Built the offline video checker and verified all four example files.");

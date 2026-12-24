@@ -2,7 +2,7 @@ import {propByDigest,propURL} from './propCatalog.js';
 import {importBackground,validateBackgrounds} from './backgroundAssets.js';
 import {mediaLimit,propPicture,usedMedia,removeMedia} from './media.js';
 import {pictureReady,pictures} from './composition.js';
-import {addProp,measureProp,propPosition} from './props.js';
+import {addProp,measureProp,propPosition,propScale} from './props.js';
 import {defaults,eligible,geometry,positions} from './blocking.js';
 import {design} from './design.js';
 import {clamp} from './intervals.js';
@@ -92,7 +92,7 @@ export function placeIllustration(card,index,project,prop,entry,h,frame){
   prop.z=Math.min(100,table.z+4);
   const base=propPosition(prop,W,card.background).y;
   const level=at.y-surface.height*at.size*artOf(table).surface;
-  prop.lift=clamp(Math.round((base-level)/3),0,100);
+  prop.lift=clamp(Math.round((base-level)/(3*propScale(W))),0,100);
   margin=fit();
   const offset=Math.min(8,Math.round(surface.width*at.size/W*23));
   const slots=[offset,-offset,0].map(v=>inside(table.x+v));
@@ -102,7 +102,7 @@ export function placeIllustration(card,index,project,prop,entry,h,frame){
  if(top&&s.showDesk){
   // The built-in desk includes a laptop on the left and a cup on the right.
   const at=propPosition(prop,W,card.background);
-  prop.lift=clamp(Math.round((at.y-desk.y+112*desk.size)/3),0,100);
+  prop.lift=clamp(Math.round((at.y-desk.y+112*desk.size)/(3*propScale(W))),0,100);
   margin=fit();
   prop.x=inside((desk.x+42*desk.size)*100/W);
   return;

@@ -201,7 +201,7 @@ el('run').onclick=async()=>{
    const content=transcriptBody(await read('txt'));
    transcript=content.body;result.text.transcript=true;result.text.described=content.described;
    if(!transcript)fault('The transcript is empty.');
-   if(track){result.text.words=compareText(track,transcript);result.text.sameText=true}
+   if(track){result.text.words=compareText(track,content.lines);result.text.sameText=true}
   }
   if(expected&&(await hash(JSON.stringify(track))!==expected.track||await hash(transcript)!==expected.transcript))
    fault('Test captions or transcript do not match the '+target+'-minute project. Choose the matching export.');

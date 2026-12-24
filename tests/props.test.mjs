@@ -73,6 +73,9 @@ test('an explicit layer wins over position while lift leaves sorting and scale i
  assert(at({z:0,front:true}).order>front.order);
  assert.equal(layerOf(sprite),'In front of characters');assert.equal(layerOf(original),'Use depth');
  const v=at({lift:31,z:100});close(front.y-v.y,93);close(v.size,front.size);close(v.order,front.order)
+ // The same lift in a narrow frame shrinks with the prop, so an object stays on its counter.
+ const tall=p=>propPosition({...original,...p},255,{floor:72});
+ const low=tall({z:100}),high=tall({z:100,lift:31});close(high.size,v.size/2);close(low.y-high.y,46.5)
 });
 test('splits preserve a moving prop and a staged chart, including a second split',()=>{
  const p={...original,kind:'Bar chart',revealItems:true,reveal:'Below',exit:'Left',travelMs:600};

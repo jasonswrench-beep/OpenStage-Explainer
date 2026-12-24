@@ -45,19 +45,34 @@ export function compareTracks(a,b){
   throw Error('WebVTT and SRT differ at caption '+(k+1)+' ('+clock(r.start)+'). Choose files from the same export.')
  }
 }
+// The transcript names each speaker in a dialogue. The captions do so only when
+// "Name speakers in captions" is on, and then in every caption. A name at the
+// start of a line or caption may be on one side only. Two different names, or
+// any other difference in the words, still fail. Spoken words can look like a
+// name too ("Note: call first"), so a name is skipped only when it does not match.
+const label=/^[^:\uFF1A]{1,28}[:\uFF1A](?= )/u;
+const units=parts=>parts.map(tidy).filter(Boolean).map(text=>({
+ words:text.split(' '),name:label.exec(text)?.[0].split(' ')||[]
+}));
 export function compareText(rows,transcript){
- const clean=tidy(transcript),body=tidy(rows.map(r=>r.text).join(' '));
- if(clean!==body){
-  const words=clean.split(' '),a=body.split(' ');
-  let i=0;
-  while(i<Math.min(a.length,words.length)&&a[i]===words[i])i++;
-  let index=0,upto=0;
-  for(const [k,r] of rows.entries()){
-   index=k;upto+=r.text.split(' ').length;if(i<upto)break
+ const said=units([].concat(transcript).flatMap(text=>text.split(/\r?\n/))),shown=units(rows.map(r=>r.text));
+ const total=said.reduce((n,line)=>n+line.words.length,0);
+ let line=0,at=0,row=0,on=0,count=0;
+ const starts=(unit,words,from)=>unit.name.every((word,k)=>words[from+k]===word);
+ for(;;){
+  while(line<said.length&&at===said[line].words.length){line++;at=0}
+  while(row<shown.length&&on===shown[row].words.length){row++;on=0}
+  const a=said[line],b=shown[row];
+  if(!a&&!b)return total;
+  if(a&&b){
+   const nameA=at===0&&a.name.length,nameB=on===0&&b.name.length;
+   if(nameA&&!starts(a,b.words,on)&&(!nameB||starts(b,a.words,nameA))){at=nameA;count+=nameA;continue}
+   if(nameB&&!starts(b,a.words,at)&&(!nameA||starts(a,b.words,nameB))){on=nameB;continue}
+   if(a.words[at]===b.words[on]){at++;on++;count++;continue}
   }
-  throw Error('Transcript and captions differ at word '+(i+1)+', near caption '+(index+1)+' ('+clock(rows[index].start)+').')
+  const index=Math.min(row,rows.length-1);
+  throw Error('Transcript and captions differ at word '+(count+1)+', near caption '+(index+1)+' ('+clock(rows[index].start)+').')
  }
- return clean.split(' ').length
 }
 // A described transcript puts chapter titles, visual descriptions and
 // reflections on separate lines around the spoken words. Only skip those
@@ -65,7 +80,7 @@ export function compareText(rows,transcript){
 export function transcriptBody(text){
  const normalized=text.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n').trim();
  const chunks=normalized.split(/\n[ \t]*\n+/).map(line=>line.split('\n'));
- if(!chunks.every(lines=>/^\[\d{2}:[0-5]\d:[0-5]\d\.\d{3}\]$/.test(lines[0])))return {body:tidy(text),described:false};
+ if(!chunks.every(lines=>/^\[\d{2}:[0-5]\d:[0-5]\d\.\d{3}\]$/.test(lines[0])))return {body:tidy(text),lines:text.split(/\r?\n/),described:false};
  const spoken=[];
  for(const lines of chunks){
   const parts=lines.slice(1);
@@ -74,7 +89,7 @@ export function transcriptBody(text){
   if(/^\[\d{2}:[0-5]\d:[0-5]\d\.\d{3}\] Reflection: /.test(parts.at(-1)))parts.pop();
   spoken.push(...parts)
  }
- return {body:tidy(spoken.join(' ')),described:true}
+ return {body:tidy(spoken.join(' ')),lines:spoken,described:true}
 }
 export function indexAt(rows,ms){
  let a=0,b=rows.length;

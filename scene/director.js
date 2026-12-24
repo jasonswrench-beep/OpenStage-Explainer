@@ -43,7 +43,7 @@ import {gestures} from './movement.js';
 import {types,validMarks} from './marks.js';
 import {tools} from './markTools.js';
 import {motions,mouthModes,motionOK} from './movement.js';
-export {capture,applySetup,validShelf} from './presets.js';
+export {capture,applySetup,reuseSetup,validShelf} from './presets.js';
 import {people,rooms,poses,templates,design,validDesign} from './design.js';
 import {validLook} from './look.js';
 import {actor,set,palette,characterDefaults} from './cast.js';

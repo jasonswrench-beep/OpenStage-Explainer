@@ -1,13 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {tidy,clock,parseTrack,compareTracks,compareText,validateTrack,indexAt,validateFrame,frameStats,transcriptBody} from '../tools/video-check/inspect.mjs';
 const srt='1\n00:00:00,000 --> 00:00:00,500\nA < B & my name\n\n2\n00:00:00,700 --> 00:00:01,000\nends here.\n';
 const vtt='WEBVTT\n\n00:00:00.000 --> 00:00:00.500\nA &lt; B &amp; my name\n\n00:00:00.700 --> 00:00:01.000\nends here.\n';
 const a=parseTrack(vtt,'vtt'),b=parseTrack(srt,'srt');
 test('Only described transcripts separate lesson notes from speech',()=>{
  const notes='[00:00:00.000]\nChapter: Introduction\nVisual: A light\nMaya: Hello\n[00:00:01.000] Reflection: Why?\n\n[00:00:02.000]\nEli: Good morning.';
- assert.deepEqual(transcriptBody(notes),{body:'Maya: Hello Eli: Good morning.',described:true});
- assert.deepEqual(transcriptBody('Visual: A light\nChapter: Five'),{body:'Visual: A light Chapter: Five',described:false});
+ assert.deepEqual(transcriptBody(notes),{body:'Maya: Hello Eli: Good morning.',lines:['Maya: Hello','Eli: Good morning.'],described:true});
+ assert.deepEqual(transcriptBody('Visual: A light\nChapter: Five'),{body:'Visual: A light Chapter: Five',lines:['Visual: A light','Chapter: Five'],described:false});
  assert.equal(transcriptBody('A regular sentence.').described,false)
 });
 test('Normalizes only line wrapping, Unicode normalization and escaped WebVTT text',()=>{
@@ -45,3 +46,21 @@ test('Reject a missing frame, duplicate timestamp or a bad final interval',()=>{
  assert.equal(frameStats(18000,18000,600).frames,18000)
 });
 
+
+test('Speaker names may be in the transcript, the captions, both or neither',()=>{
+ const rows=(...text)=>text.map((text,i)=>({start:i*1000,end:i*1000+900,text}));
+ const plain=rows('Can you take','over at noon?','Sure. Note: call first.'),named=rows('Maya: Can you take','Maya: over at noon?','Eli: Sure. Note: call first.');
+ const notes='[00:00:00.000]\nChapter: One\nVisual: A desk\nMaya: Can you take over at noon?\n\n[00:00:02.000]\nEli: Sure. Note: call first.\n[00:00:03.000] Reflection: Why?';
+ const {lines}=transcriptBody(notes),unnamed=lines.map(s=>s.replace(/^\w+: /,''));
+ for(const captions of [plain,named])for(const text of [lines,unnamed])compareText(captions,text);
+ assert.equal(compareText(plain,lines.join('\n')),12);
+ assert.throws(()=>compareText(plain,[lines[0],'Eli: Sure. Note: call later.']),/word 12, near caption 3/);
+ assert.throws(()=>compareText(named,[lines[0],'Maya: Sure. Note: call first.']),/caption 3/);
+ assert.throws(()=>compareText(plain,[lines[0]]),/caption 3/);
+ assert.throws(()=>compareText(plain.slice(0,2),lines),/word 8/);
+ assert.throws(()=>compareText(rows('Note: that is'),'Note: this is'),/word 2/)
+});
+test('The checker shows the released version, not a preview name',()=>{
+ const html=readFileSync('tools/video-check/output/Check a video.html','utf8'),{version}=JSON.parse(readFileSync('package.json'));
+ assert.ok(html.includes('<small>Version '+version+'</small>'));assert.doesNotMatch(html,/Preview 95/i)
+});
