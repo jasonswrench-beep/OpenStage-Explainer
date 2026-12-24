@@ -50,7 +50,9 @@ def verify(path):
     args = [seven,'l','-slt',path]
     listing = subprocess.check_output(args,encoding='utf-8',errors='replace')
     assert 'Type = Nsis' in listing and 'SubType = NSIS-3 Unicode' in listing
-    entries = [row[7:] for row in listing.splitlines() if row.startswith('Path = ')][1:]
+    # The files come after the dashed line. A signature makes Setup two layers, so more than one Path can come before it.
+    rows=listing.splitlines()
+    entries = [row[7:] for row in rows[rows.index('----------')+1:] if row.startswith('Path = ')]
     payload=[e for e in entries if not e.startswith('$PLUGINSDIR\\')]
     expected=['openstage-explainer.exe','uninstall.exe',*resources]
     assert sorted(payload)==sorted(expected),(
