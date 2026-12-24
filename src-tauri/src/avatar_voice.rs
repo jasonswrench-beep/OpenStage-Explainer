@@ -5,7 +5,7 @@ use std::{
     collections::BTreeMap,
     fs,
     io::{Read, Write},
-    os::windows::process::CommandExt,
+    os::windows::{io::AsRawHandle, process::CommandExt},
     path::{Path, PathBuf},
     process::{Child, Command, Stdio},
     sync::{
@@ -13,6 +13,15 @@ use std::{
         Mutex, OnceLock,
     },
     time::Duration,
+};
+
+use windows::Win32::{
+    Foundation::{CloseHandle, HANDLE},
+    System::JobObjects::{
+        AssignProcessToJobObject, CreateJobObjectW, JobObjectExtendedLimitInformation,
+        SetInformationJobObject, JOBOBJECT_EXTENDED_LIMIT_INFORMATION,
+        JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
+    },
 };
 
 const OFFLINE: &str = "Kokoro couldn't read this line. Check the offline voice pack or select another voice. Saved audio is unchanged.";
@@ -283,11 +292,38 @@ pub fn prepare() {
         });
 }
 
-pub fn shutdown() {
-    if let Ok(mut service) = SERVICE.try_lock() {
-        *service = None;
+// Windows ends the voice engine when the last handle to this job closes, which
+// happens however the editor ends. Tauri exits the process from its event loop,
+// so no code after it runs. An engine left loading its model keeps its files in
+// use, and Setup then cannot update or remove them.
+struct Leash(HANDLE);
+unsafe impl Send for Leash {}
+unsafe impl Sync for Leash {}
+impl Leash {
+    fn new() -> windows::core::Result<Self> {
+        unsafe {
+            let job = Self(CreateJobObjectW(None, windows::core::PCWSTR::null())?);
+            let mut limits = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
+            limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+            SetInformationJobObject(
+                job.0,
+                JobObjectExtendedLimitInformation,
+                std::ptr::from_ref(&limits).cast(),
+                size_of_val(&limits) as u32,
+            )?;
+            Ok(job)
+        }
+    }
+    fn hold(&self, child: &Child) -> windows::core::Result<()> {
+        unsafe { AssignProcessToJobObject(self.0, HANDLE(child.as_raw_handle())) }
     }
 }
+impl Drop for Leash {
+    fn drop(&mut self) {
+        let _ = unsafe { CloseHandle(self.0) };
+    }
+}
+static LEASH: OnceLock<Option<Leash>> = OnceLock::new();
 
 fn start(dir: &Path) -> std::io::Result<Service> {
     let mut command = Command::new(dir.join("python.exe"));
@@ -302,6 +338,10 @@ fn start(dir: &Path) -> std::io::Result<Service> {
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
         .spawn()?;
+    // Speech still works if this fails. The engine then ends when its input closes.
+    if let Some(leash) = LEASH.get_or_init(|| Leash::new().ok()) {
+        let _ = leash.hold(&child);
+    }
     let mut input = child.stdin.take().unwrap();
     let mut output = child.stdout.take().unwrap();
     let (requests, queue): (Sender<Request>, Receiver<Request>) = mpsc::channel();
@@ -382,6 +422,25 @@ pub fn read(text: &str, id: &str, pace: f64) -> Result<Vec<u8>, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn the_voice_engine_ends_with_the_editor() {
+        let leash = Leash::new().unwrap();
+        let mut child = Command::new("ping.exe")
+            .args(["-n", "60", "127.0.0.1"])
+            .creation_flags(0x08000000)
+            .stdout(Stdio::null())
+            .spawn()
+            .unwrap();
+        leash.hold(&child).unwrap();
+        assert!(child.try_wait().unwrap().is_none());
+        drop(leash);
+        let ended = (0..50).any(|_| {
+            std::thread::sleep(Duration::from_millis(100));
+            child.try_wait().unwrap().is_some()
+        });
+        let _ = child.kill();
+        assert!(ended, "the engine outlived the editor");
+    }
     #[test]
     fn rejects_unknown_voice_or_bad_speed_before_launch() {
         assert!(read("words", "avatar:unknown", 1.).is_err());

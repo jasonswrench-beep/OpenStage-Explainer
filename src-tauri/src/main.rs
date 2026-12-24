@@ -132,6 +132,4 @@ fn main() {
     let app = app.on_page_load(qa::start);
     app.run(context)
         .expect("Could not start OpenStage Explainer");
-    #[cfg(windows)]
-    avatar_voice::shutdown();
 }
