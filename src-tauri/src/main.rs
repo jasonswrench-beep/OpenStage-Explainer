@@ -1,9 +1,13 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+#[cfg(target_os = "macos")]
+mod aac;
 mod author;
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "macos"))]
 mod avatar_voice;
 mod files;
+#[cfg(target_os = "macos")]
+mod menu;
 mod projects;
 #[cfg(feature = "qa")]
 mod qa;
@@ -50,7 +54,13 @@ fn main() {
     let context = tauri::generate_context!();
     #[cfg(feature = "qa")]
     let context = qa::isolated(context);
-    let app = tauri::Builder::default()
+    let app = tauri::Builder::default();
+    #[cfg(target_os = "macos")]
+    let app = app
+        .manage(aac::Aac::default())
+        .menu(menu::build)
+        .on_menu_event(menu::chosen);
+    let app = app
         .manage(author)
         .manage(files::Latest::default())
         .manage(files::stream::Transfer::default())
@@ -68,12 +78,18 @@ fn main() {
             files::show_companion,
             files::narrate,
             files::voices,
-            #[cfg(windows)]
+            #[cfg(any(windows, target_os = "macos"))]
             files::download_kokoro_voice,
-            #[cfg(windows)]
+            #[cfg(any(windows, target_os = "macos"))]
             avatar_voice::kokoro_catalog,
-            #[cfg(windows)]
+            #[cfg(any(windows, target_os = "macos"))]
             avatar_voice::add_kokoro_voice,
+            #[cfg(target_os = "macos")]
+            aac::aac_begin,
+            #[cfg(target_os = "macos")]
+            aac::aac_part,
+            #[cfg(target_os = "macos")]
+            aac::aac_end,
             projects::save_project,
             projects::load_project,
             projects::recent,
@@ -111,7 +127,7 @@ fn main() {
                 }
             }
             let library = files::root(app.handle()).map_err(std::io::Error::other)?;
-            #[cfg(windows)]
+            #[cfg(any(windows, target_os = "macos"))]
             {
                 avatar_voice::set_library(&library);
                 avatar_voice::prepare();

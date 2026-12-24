@@ -12,7 +12,7 @@
     "test": "npm run build && node --test tests/*.test.mjs",
     "desktop": "tauri build --no-bundle",
     "installer": "python scripts/kokoro_kit.py --verify && tauri build --bundles nsis --config src-tauri/tauri.kokoro.conf.json",
-    "mac": "tauri build --bundles app"
+    "mac": "python3 scripts/mac_app.py kit && tauri build --no-bundle && python3 scripts/mac_app.py bundle"
   },
   "devDependencies": {
     "@tauri-apps/cli": "2.13.0",

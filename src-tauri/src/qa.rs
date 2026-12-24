@@ -15,7 +15,8 @@ pub fn isolated(mut context: Context<Wry>) -> Context<Wry> {
     );
     let cfg = context.config_mut();
     cfg.identifier = "com.openstageauthor.explainer.preview95.internaltest".into();
-    cfg.app.windows[0].visible = false;
+    // WebKit slows a page that is not on screen, so the Mac test shows its window.
+    cfg.app.windows[0].visible = cfg!(target_os = "macos");
     cfg.app.windows[0].focus = false;
     cfg.app.windows[0].additional_browser_args=Some("--disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows --mute-audio".into());
     context
@@ -23,7 +24,7 @@ pub fn isolated(mut context: Context<Wry>) -> Context<Wry> {
 
 pub fn start(view: &Webview<Wry>, payload: &PageLoadPayload<'_>) {
     if payload.event() == PageLoadEvent::Finished && payload.url().path().ends_with("/stage.html") {
-        if view.window().is_visible().unwrap_or(true) {
+        if cfg!(windows) && view.window().is_visible().unwrap_or(true) {
             view.app_handle().exit(4);
             return;
         }

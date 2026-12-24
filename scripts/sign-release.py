@@ -1,6 +1,6 @@
 """Sign the programs of a tagged release before Setup is made. Run through build-windows.ps1 -Package -Sign.
 
-  python scripts/sign-release.py SIGNER       SIGNER is tools/sign_windows.py from OpenStage Author, which holds the account rules
+  python scripts/sign-release.py SIGNER       SIGNER is tools/sign_windows.py, the same signer as OpenStage Author, which holds the account rules
   python scripts/sign-release.py --check SIGNER SETUP     check a finished setup
 
 The voice files are signed in a copy, so the reviewed set stays as it was. Files their makers signed keep those signatures.

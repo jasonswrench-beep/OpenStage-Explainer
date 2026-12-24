@@ -19,7 +19,7 @@ export function alignRecording(plan,pcm,rate,signal){
   const abortError=()=>new DOMException('Alignment canceled.','AbortError');
   if(signal.aborted){reject(abortError());return}
   if(typeof Worker!=='function'||typeof DecompressionStream!=='function')
-   throw Error('This preview needs a current version of Edge or Chrome for offline sync.');
+   throw Error('Offline sync needs a current version of Edge, Chrome or macOS.');
   if(pcm.length<rate*.5||pcm.length>rate*maxSeconds)
    throw Error('Use at least half a second of narration and keep the decoded track under 768 MiB.');
   const reduced=downsample(pcm,rate);
@@ -37,7 +37,7 @@ export function alignRecording(plan,pcm,rate,signal){
   timeout=setTimeout(()=>finish(Error('Offline sync timed out. Try a shorter recording.')),90000);
   worker.onerror=event=>{
    const detail=event.message;
-   finish(Error(detail?"The local speech model could not open. "+detail:"The local speech model could not open. Use manual cuts or reopen in current Edge or Chrome."));
+   finish(Error(detail?"The local speech model could not open. "+detail:"The local speech model could not open. Use manual cuts, or update Edge, Chrome or macOS and open the lesson again."));
   };
   worker.onmessage=({data})=>data.error?finish(Error(data.error)):finish(null,data.result);
   worker.postMessage({rows:plan.beats.map(beat=>beat.narration),duration:Math.round(pcm.length/rate*1000),pcm:reduced.buffer},[reduced.buffer]);

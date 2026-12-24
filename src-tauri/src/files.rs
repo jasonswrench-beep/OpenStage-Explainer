@@ -56,10 +56,17 @@ pub fn root(app: &AppHandle) -> Result<PathBuf, String> {
     app.path().local_data_dir().map(library).map_err(|e| e.to_string())
 }
 
+// The folder keeps its Preview name on Windows, where lessons are already in it.
+#[cfg(not(target_os = "macos"))]
 fn library(base: PathBuf) -> PathBuf {
     base.join("OpenStage").join("Preview 95").join("Library")
 }
+#[cfg(target_os = "macos")]
+fn library(base: PathBuf) -> PathBuf {
+    base.join("OpenStage").join("Explainer").join("Library")
+}
 
+#[cfg(not(target_os = "macos"))]
 #[test]
 fn preview_library_is_separate_from_setup_and_webview() {
     let parent = PathBuf::from("Local");
@@ -159,7 +166,7 @@ impl Companion {
         match self {
             Self::Examples if examples.join("Lesson.txt").is_file() => Ok(examples),
             Self::Checker if checker.is_file() => Ok(checker),
-            _ => Err("Missing companion files. Extract the complete Windows ZIP or run Setup again.".into()),
+            _ => Err("Missing companion files. Install the complete program again.".into()),
         }
     }
 }
@@ -169,6 +176,18 @@ impl Companion {
 pub fn show_companion(app: AppHandle, item: Companion) -> Result<(), String> {
     let root = app.path().resource_dir().map_err(|e| e.to_string())?;
     let target = item.path(&root)?;
+    // The Mac's file chooser does not open programs, and a file changed inside one breaks its signature.
+    #[cfg(target_os = "macos")]
+    let target = if matches!(item, Companion::Examples) {
+        let folder = exports(&app)?.join("Examples");
+        copy_missing(&target, &folder)?;
+        for guide in ["Quick start.txt", "Local data.txt"] {
+            copy_missing(&root.join(guide), &folder.join(guide))?;
+        }
+        folder
+    } else {
+        target
+    };
     #[cfg(feature = "qa")]
     {
         // Keep the hidden test separate from the user's Explorer and browser.
@@ -177,6 +196,37 @@ pub fn show_companion(app: AppHandle, item: Companion) -> Result<(), String> {
     }
     #[cfg(not(feature = "qa"))]
     open_in_system(&target)
+}
+
+/// Copies what is not there yet. A file the user changed stays as it is.
+#[cfg(any(target_os = "macos", test))]
+fn copy_missing(from: &Path, to: &Path) -> Result<(), String> {
+    let problem = |e: std::io::Error| format!("Could not copy the examples to {}. {e}", to.display());
+    if from.is_dir() {
+        fs::create_dir_all(to).map_err(problem)?;
+        for entry in fs::read_dir(from).map_err(problem)? {
+            let entry = entry.map_err(problem)?;
+            copy_missing(&entry.path(), &to.join(entry.file_name()))?;
+        }
+    } else if !to.exists() {
+        fs::copy(from, to).map_err(problem)?;
+    }
+    Ok(())
+}
+
+#[test]
+fn examples_are_copied_once() {
+    let base = std::env::temp_dir().join(format!("explainer-examples-{}", number()));
+    let (from, to) = (base.join("from"), base.join("to"));
+    fs::create_dir_all(from.join("Olive")).unwrap();
+    fs::write(from.join("Olive/a.txt"), "first").unwrap();
+    copy_missing(&from, &to).unwrap();
+    fs::write(to.join("Olive/a.txt"), "mine").unwrap();
+    fs::write(from.join("b.txt"), "second").unwrap();
+    copy_missing(&from, &to).unwrap();
+    assert_eq!(fs::read_to_string(to.join("Olive/a.txt")).unwrap(), "mine");
+    assert_eq!(fs::read_to_string(to.join("b.txt")).unwrap(), "second");
+    fs::remove_dir_all(base).unwrap();
 }
 
 fn open_in_system(target: &Path) -> Result<(), String> {
@@ -194,7 +244,7 @@ fn open_in_system(target: &Path) -> Result<(), String> {
     Ok(())
 }
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "macos"))]
 #[tauri::command]
 pub fn download_kokoro_voice(app: AppHandle, voice_id: String) -> Result<(), String> {
     let url = crate::avatar_voice::download_url(&voice_id).ok_or("Unknown Kokoro voice.")?;
@@ -212,9 +262,9 @@ pub fn download_kokoro_voice(app: AppHandle, voice_id: String) -> Result<(), Str
 #[tauri::command]
 pub async fn voices() -> Result<Vec<(String, String, String)>, String> {
     tauri::async_runtime::spawn_blocking(|| {
-        #[cfg(windows)]
+        #[cfg(any(windows, target_os = "macos"))]
         let mut rows = crate::avatar_voice::available();
-        #[cfg(not(windows))]
+        #[cfg(not(any(windows, target_os = "macos")))]
         let mut rows = Vec::new();
         rows.extend(crate::voice::available().unwrap_or_default());
         Ok(rows)
@@ -230,11 +280,11 @@ pub async fn narrate(
     preview: Option<bool>,
 ) -> Result<tauri::ipc::Response, String> {
     let data = tauri::async_runtime::spawn_blocking(move || {
-        #[cfg(windows)]
+        #[cfg(any(windows, target_os = "macos"))]
         let voice_id = voice_id.filter(|v| !v.is_empty()).or_else(crate::avatar_voice::default_id);
-        #[cfg(not(windows))]
+        #[cfg(not(any(windows, target_os = "macos")))]
         let _ = preview;
-        #[cfg(windows)]
+        #[cfg(any(windows, target_os = "macos"))]
         if let Some(id) = voice_id.as_deref().filter(|v| v.starts_with("avatar:")) {
             if preview == Some(true) && pace.unwrap_or(1.0) == 1.0 && text == crate::avatar_voice::PREVIEW_LINE {
                 if let Some(clip) = crate::avatar_voice::preview(id) {

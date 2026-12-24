@@ -48,7 +48,7 @@ for (const name of readdirSync("scene")) {
   copyFileSync("scene/"+name,"dist/scene/"+name);
 }
 assert.equal(read("timing.js").trim(),readFileSync("native/timing.js","utf8").replaceAll("\r\n","\n").trim(),"Use matching timing logic in both builds");
-for (const name of ["bridge.js","launch.js","close.js","author.js","voiceLibrary.js","voiceLibrary.css","author.css"]) copyFileSync("native/"+name,"dist/scene/"+name);
+for (const name of ["bridge.js","launch.js","macSound.js","close.js","author.js","voiceLibrary.js","voiceLibrary.css","author.css"]) copyFileSync("native/"+name,"dist/scene/"+name);
 adapt("stage.html",[
   ["PREVIEW 95","VERSION "+desktop.version],
   ["Save Project before closing · Includes 52 locations","52 locations · Autosaves on this computer"],
@@ -138,7 +138,9 @@ if(author){
 }\n`);
 adapt("export.js",[
   [/export const invoke\s*=\(cmd,args\)=>\(window\s*\).__TAURI__\.core\.invoke\(cmd,args\);/,
-   'import {invoke,formatExport} from "./bridge.js";\nexport {invoke};'],
+   'import {invoke,formatExport} from "./bridge.js";\nimport {nativeSound} from "./macSound.js";\nexport {invoke};'],
+  ['typeof AudioEncoder==="undefined")','(typeof AudioEncoder==="undefined"&&!nativeSound))'],
+  ['canEncode("mp4a.40.2"),','nativeSound||canEncode("mp4a.40.2"),'],
   ["JSON.stringify({title,vtt:vtt(cues),srt:srt(cues),transcript,...extras})",
    "JSON.stringify(formatExport({title,vtt:vtt(cues),srt:srt(cues),transcript,...extras}))"]
 ]);
@@ -163,4 +165,4 @@ for (const name of readdirSync("dist/scene")) {
     assert.ok(readdirSync("dist/scene").includes(file),"Missing local import "+file+" in "+name);
   }
 }
-console.log("Windows editor built from",metadata.editor,"· actor SHA-256",metadata.actors);
+console.log("Desktop editor built from",metadata.editor,"· actor SHA-256",metadata.actors);

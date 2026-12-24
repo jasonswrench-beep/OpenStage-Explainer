@@ -10,7 +10,7 @@ import time
 import wave
 from array import array
 
-from kokoro_pack import ROOT, PACK, VOICES, check, verify
+from kokoro_pack import ROOT, PACK, VOICES, check, linked, verify
 
 LINE = "Welcome to campus! Let's start at the library."
 DIR = PACK / "Previews"
@@ -25,7 +25,7 @@ def measurements(audio):
     return dict(seconds=round(seconds,3),rms=round(rms,4),sha256=hashlib.sha256(audio).hexdigest())
 
 def verify_samples(folder=DIR):
-    check(folder.is_dir() and not folder.is_symlink() and not folder.is_junction(), "Invalid previews folder")
+    check(folder.is_dir() and not linked(folder), "Invalid previews folder")
     check(not (folder/'index.json').is_symlink(), "Invalid preview manifest")
     manifest=json.loads((folder/'index.json').read_text('utf8'))
     check(manifest['text']==LINE and set(manifest['voices'])==set(VOICES), "Wrong sample set")

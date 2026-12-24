@@ -1,0 +1,138 @@
+OpenStage Explainer for Mac     •     Version 1.0.0
+Make a captioned lesson
+
+For a first lesson, choose Try a sample and then Preview lesson. To
+find the longer examples, expand Quick start at the top and choose
+Open examples folder. This copies the examples and both guides to a
+folder you can use. Files you have changed there are left alone.
+
+    Movies/OpenStage Explainer/Examples
+
+1   Paste your script
+    Open OpenStage Explainer. Paste a short script in Your script.
+    Examples/Lesson.txt has a 120-word practice script. Give it a title.
+    For a presenter, choose Studio presenter under Lesson style. Browse
+    cast, search for "olive shirt" and choose the man in the olive shirt.
+
+2   Listen
+    New scripts start with Heart, a US English Kokoro voice. Expand
+    Voice, speed and pronunciations. Choose Hear a sample for a short
+    local recording. Choose Preview lesson to hear your script. Press
+    Play when the first scene appears while the others finish. The first
+    lesson can take longer as Kokoro loads. Cancel keeps your script.
+
+    More voices lets you listen to 28 voices offline. Ten are included.
+    Choose Use to select an installed voice. For another voice, choose
+    Download to open Hugging Face in your browser. Then use Add voice
+    files to select the downloaded .pt file. Choose Use when it appears.
+    Adding a voice leaves existing narration and cast choices intact.
+
+    For a name or abbreviation, open Pronunciations. Put SQL in the
+    first box and sequel in the second. Choose Listen, then Save
+    pronunciations. Use your own terms for a real lesson. You can edit
+    this list later in the editor. A change updates the affected spoken
+    lines. The words in the script and captions stay the same.
+
+3   Change a scene
+    Use the arrows from Play to select a scene. Tab once and press Return
+    to edit its words. Command + Return applies the change. For a different
+    setting, choose Backgrounds, then Included. Search by name or number.
+    Press Down, then Return to preview a picture. Choose Apply to scene.
+
+4   Keep an editable copy
+    Choose Save Project or press Command + S outside a text field. Keep the
+    .osexplain file. Open a project brings it back for editing.
+
+5   Make the video
+    Choose Export Video or press Command + Return. Keep Print captions on
+    the video checked. Once the encoder is ready, press Command +
+    Return again. Open the saved video and check the sound and captions.
+
+    The default output is Movies/OpenStage Explainer. Each export gets a
+    new folder containing Lesson.mp4, subtitles and a transcript. Editable
+    copies are in Projects. Keep a backup outside the application folder.
+
+    Open Poster, scene images and credits to make a cover, pictures
+    for slides or Credits.txt. Choose a scene for the poster. Enter all
+    or selected scenes such as 1, 3-5 for the pictures. Images use the
+    selected video size without captions. Review credits for your media.
+    Choose Save these files only to skip the movie.
+
+    For learners, choose Share as one lesson ZIP and leave the editable
+    project unchecked. Extract the whole ZIP and open lesson.html to
+    play it offline. For an editor who needs to revise the lesson, check
+    Include editable project and its recordings. They can extract and
+    open source.osexplain in this version of Explainer.
+
+Command + / shows the shortcuts. The list in the editor says Ctrl.
+Use Command on a Mac. Esc closes dialogs. If a search has text,
+Esc clears it first. Choose Undo to reverse a change.
+
+Place a prop
+    Select a scene with a presenter and choose Props beside Backgrounds.
+    Search for Service counter or 01. Check In scene, adjust Size and
+    choose Add to scene. Choose More props and add Book stack or 18.
+    The books start on the counter. Move each item separately in Stage.
+
+    Use Down from search, then the arrow keys to browse. Command +
+    Return adds the selection. Try Entrance, Exit and Replay scene. Use None
+    at both ends for a stationary prop. Lift raises it without changing
+    its depth. A scene holds up to six props.
+
+    To bring your own PNG, open My media, choose Import artwork and
+    select Use as prop. Save Project includes the selected artwork.
+
+Recover a lesson
+    On the main menu, choose Recovery beside a recent project. The
+    newest playable save is marked Latest complete. Check the time,
+    scene count and any scene changes, then choose Open as a copy.
+    The copy has its own name and separate files. Your original stays
+    in Recent projects. Save Project makes an editable backup.
+
+    An unreadable save cannot be opened. If a recording or picture is
+    missing, choose an earlier complete save to keep the media. Recover
+    script only starts a new draft from the saved script. It can differ
+    from later scene edits. Preview the draft to make new scenes.
+    Use Open a project to restore an editable .osexplain backup.
+
+Change versions
+    Back up the library and exports first. Quit the app and drag the
+    new version into Applications. Lessons stay where they are. See
+    Local data.txt for the library location. Lessons do not move from
+    a Windows computer by themselves. Choose Save Project there and
+    Open a project here.
+
+Check an export
+    Choose Check Video after export. It opens in your browser. Select
+    the MP4, VTT, SRT and TXT from one export. Leave My lesson selected and choose
+    Check files. Inspect the reported timing and listen to the words.
+    Use the reference choices only with the matching three-minute or
+    ten-minute example.
+
+    To try a single edit, open Examples/Olive/First-draft.osexplain.
+    Compare scene 10 with Revised-lesson.osexplain in the same folder.
+    The presenter says “calendar reminder” in a different office.
+
+Use a lesson in OpenStage Author
+    On a Mac the two programs do not open each other yet. Export the
+    video, then add Lesson.mp4 and its captions to a slide in Author.
+
+Longer lessons
+    In lessons with eight or more scenes, use Go to scene to enter a
+    scene number and press Return. Check the duration after changing a
+    voice or adding a pause. Save Project before exporting. Keep the
+    app open while it finishes. You can cancel and try again.
+
+    The editor allows up to 4,096 scenes and about 76 minutes of mixed
+    sound, including pauses. Recordings, pictures, available memory and
+    free disk space can limit a project sooner. Split a large course at
+    a topic change and save each part as an editable project.
+
+    A recorded voice stays with the project. If you change the words,
+    listen to the scene and replace its recording when needed.
+
+Check projects you edited in Preview 94 or 0.95.0, especially
+after changing a character. Keep the original and save a separate copy.
+
+This program needs a Mac with Apple silicon and macOS 13.3 or later.
+Read Local data.txt.

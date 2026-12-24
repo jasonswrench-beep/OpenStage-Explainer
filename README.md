@@ -1,12 +1,12 @@
-# OpenStage Explainer for Windows
+# OpenStage Explainer
 
-**Version 1.0.0 · Windows x64 · [Release notes](docs/release-notes/1.0.0.md)**
+**Version 1.0.0 · Windows x64 and Apple silicon Mac · [Release notes](docs/release-notes/1.0.0.md)**
 
 Turn a script or voice recording into an editable, narrated lesson. Choose a presenter and setting, adjust individual scenes, and export a captioned MP4 or an offline lesson ZIP.
 
 ## Try a lesson
 
-1. Use a Windows x64 computer with Microsoft Edge WebView2.
+1. Use a Windows x64 computer with Microsoft Edge WebView2. For a Mac, see [OpenStage Explainer for Mac](docs/Mac.md).
 2. Run the per-user installer or extract the entire portable ZIP and open **OpenStage Explainer.exe**. Both packages include the examples and local video checker.
 3. Choose **Try a sample** and **Preview lesson**. For the longer examples, expand **Quick start** at the top and choose **Open examples folder**. Use `Lesson.txt` to start from a script, or open `Olive/First-draft.osexplain` in the editor. Compare scene 10 with `Olive/Revised-lesson.osexplain`.
 4. Choose **Save Project** to keep an editable copy. Choose **Export Video**, then **Check Video** to inspect the MP4, SRT, VTT and transcript together in Chrome or Edge. Listen to the result to check pronunciation and meaning.
@@ -57,7 +57,7 @@ Version 1.0.0 and previews from 0.95.0 on share the library at `%LOCALAPPDATA%\O
 
 Choose **Recovery** beside a recent project to see which version changed a scene. **Open as a copy** creates an independent project with its media. If a file is damaged, use an earlier complete version or recover just the saved script. That draft can predate scene edits. See [recovering a lesson and changing versions](docs/Windows.md#recovery-and-rollback) before a rollback.
 
-The Mac target is unverified for this version.
+On a Mac the library is at `~/Library/Application Support/OpenStage/Explainer/Library` and exports go under `Movies/OpenStage Explainer`. See [OpenStage Explainer for Mac](docs/Mac.md).
 
 ## Project references
 

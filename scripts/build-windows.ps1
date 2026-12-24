@@ -1,6 +1,6 @@
 # Build the application and an isolated, hidden QA twin from the same assets.
 # -Package bundles the release already verified here without rebuilding it.
-# -Package -Sign <Author's tools\sign_windows.py> signs a tagged release on the way.
+# -Package -Sign tools\sign_windows.py signs a tagged release on the way.
 param([switch]$Package, [switch]$Offline, [string]$Sign)
 $ErrorActionPreference = 'Stop'
 Push-Location -LiteralPath (Join-Path $PSScriptRoot '..')

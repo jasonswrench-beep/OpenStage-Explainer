@@ -1,0 +1,146 @@
+{
+  "text": "Welcome to campus! Let's start at the library.",
+  "worker": "8b26d2d5ec53998b407484ea1e69f544759c1dd0edb654c1684f619e328ebe81",
+  "voices": {
+    "af_heart": {
+      "seconds": 3.55,
+      "rms": 0.0491,
+      "sha256": "d2d093c7d270b6cda9b98d63783388632ee7ef935747197ea0d74865257e7e84"
+    },
+    "am_michael": {
+      "seconds": 4.025,
+      "rms": 0.0442,
+      "sha256": "2237235e365c67e9dd3830a157c54d15ecb5fce1506137a61404c0cef7ba907b"
+    },
+    "af_bella": {
+      "seconds": 3.8,
+      "rms": 0.0527,
+      "sha256": "9f8bfa338c73714599bc21adcf66ee9439bca3120181208bccfe3499ac61817c"
+    },
+    "bm_george": {
+      "seconds": 3.725,
+      "rms": 0.0581,
+      "sha256": "aee8edb8c6c8ea693ed645d6520bf426402cfbbfa646fd6a166bb9ca733a66b1"
+    },
+    "bf_emma": {
+      "seconds": 3.725,
+      "rms": 0.0631,
+      "sha256": "48ed142347b6793913d0ac57328d31e3b87758f8fb80de3e7d8352aa3d5b7b71"
+    },
+    "am_fenrir": {
+      "seconds": 3.225,
+      "rms": 0.0706,
+      "sha256": "38fc7729788f513ff73e389986deae595992fe33c0790d4a7c273b9a8806c425"
+    },
+    "af_sarah": {
+      "seconds": 4.025,
+      "rms": 0.0576,
+      "sha256": "8cbc4118e7313e1ab231320fba269b033fb15214330428be01fe2ab5333da048"
+    },
+    "am_puck": {
+      "seconds": 3.225,
+      "rms": 0.0746,
+      "sha256": "1e8ac9e2b5bf85ee4a557ef162ff9787d40724b4d96165d272a0be8c0065d61c"
+    },
+    "af_alloy": {
+      "seconds": 3.8,
+      "rms": 0.0551,
+      "sha256": "4dd74411d1309993badcb1da135b096b5dc1120203e70369e5090ad55cba0057"
+    },
+    "af_aoede": {
+      "seconds": 3.425,
+      "rms": 0.0848,
+      "sha256": "178d97ab9243af148bc3ae2a4fc3fdf9a2b6d6e07c3d85ab8a424dd490d18d81"
+    },
+    "af_jessica": {
+      "seconds": 3.2,
+      "rms": 0.0552,
+      "sha256": "05736dd311d5c1c961ef1259e45e14cb71b417c3d0fe0aafb78927487fc19320"
+    },
+    "af_kore": {
+      "seconds": 3.375,
+      "rms": 0.0759,
+      "sha256": "8e2e1da21d4cccd1da4487297055c316a051b40c8a2809a3afee079ad89dceb0"
+    },
+    "af_nicole": {
+      "seconds": 4.775,
+      "rms": 0.0511,
+      "sha256": "b51c9b6051a0eb33826a53c501be831b6b4aa4a3b2d90e1447c8dac93751c3a6"
+    },
+    "af_nova": {
+      "seconds": 3.575,
+      "rms": 0.0325,
+      "sha256": "6aa496a4498cc434adee9aa6e30185fbddf14fbef19ef8882a6fefa0303a3f92"
+    },
+    "af_river": {
+      "seconds": 3.35,
+      "rms": 0.0599,
+      "sha256": "89e178dacd8d3d3e96a51b0a8f69c46ee6d1cc2e7de902db6d9e65ec5cfcfc18"
+    },
+    "af_sky": {
+      "seconds": 3.65,
+      "rms": 0.0447,
+      "sha256": "a6b004d0120424995b68ad49ac2d8a032d2dd7e04ececa661f8680f0219c9a2d"
+    },
+    "am_adam": {
+      "seconds": 3.575,
+      "rms": 0.0784,
+      "sha256": "744dd60c01de22267c362b1198eb43272090e5251a3d1783c703c4f496520499"
+    },
+    "am_echo": {
+      "seconds": 3.6,
+      "rms": 0.0541,
+      "sha256": "7fc50f7dd60bc7523fe6b6e850f1047792db5e30dda17f0f327025a660452b9e"
+    },
+    "am_eric": {
+      "seconds": 3.225,
+      "rms": 0.0585,
+      "sha256": "f601fa9c93776273812a784f192ba9690525e01de94a2d67205322f51d249f99"
+    },
+    "am_liam": {
+      "seconds": 3.325,
+      "rms": 0.0553,
+      "sha256": "a9b42fbecbdf4e79e70fbcade26534bf80ff7131a29ff253eaf3ceab400940f8"
+    },
+    "am_onyx": {
+      "seconds": 3.675,
+      "rms": 0.0514,
+      "sha256": "fdcde8b57484659ff5c2a9577eaf94a09df7c6869e43fc96f3ddfa15cc85c2c2"
+    },
+    "am_santa": {
+      "seconds": 3.5,
+      "rms": 0.0538,
+      "sha256": "a0522a7c869b062f81353e2fa7925ff2699a477618f1193e7a183be5024b079a"
+    },
+    "bf_alice": {
+      "seconds": 3.5,
+      "rms": 0.0646,
+      "sha256": "5bf292868481f526be07415569824c87f15127af3f79762cd07f5930a528504f"
+    },
+    "bf_isabella": {
+      "seconds": 3.775,
+      "rms": 0.0844,
+      "sha256": "25ada1510e5e28ffe08541ac1d3793166182989176f729f9cd350f0bd2aef169"
+    },
+    "bf_lily": {
+      "seconds": 3.4,
+      "rms": 0.0624,
+      "sha256": "b004727c5511acf1ef44c77bdfd4b06d9421239aec7db09f30a39c986fac378f"
+    },
+    "bm_daniel": {
+      "seconds": 3.45,
+      "rms": 0.058,
+      "sha256": "aa2d7bab8bbb5ced4616a064545b21a7485f36d7c316161342b7605292a2042d"
+    },
+    "bm_fable": {
+      "seconds": 3.85,
+      "rms": 0.0497,
+      "sha256": "27b5f31dc0a07e850178343eed516788810048daeefd5b582649041c3d432b91"
+    },
+    "bm_lewis": {
+      "seconds": 3.9,
+      "rms": 0.0443,
+      "sha256": "ca55197a628bb838f148937068b0ae3f0349a241020cd3463b3cf793327ea65e"
+    }
+  }
+}

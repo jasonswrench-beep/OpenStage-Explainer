@@ -5,7 +5,6 @@ use std::{
     collections::BTreeMap,
     fs,
     io::{Read, Write},
-    os::windows::{io::AsRawHandle, process::CommandExt},
     path::{Path, PathBuf},
     process::{Child, Command, Stdio},
     sync::{
@@ -15,6 +14,9 @@ use std::{
     time::Duration,
 };
 
+#[cfg(windows)]
+use std::os::windows::{io::AsRawHandle, process::CommandExt};
+#[cfg(windows)]
 use windows::Win32::{
     Foundation::{CloseHandle, HANDLE},
     System::JobObjects::{
@@ -27,7 +29,16 @@ use windows::Win32::{
 const OFFLINE: &str = "Kokoro couldn't read this line. Check the offline voice pack or select another voice. Saved audio is unchanged.";
 const WORKER: &str = include_str!("speech.py");
 const HASHES: &str = include_str!("kokoro_voices.json");
-const MODEL: &str = "Voice/huggingface/hub/models--hexgrad--Kokoro-82M/snapshots/f3ff3571791e39611d31c381e3a41a3af07b4987";
+// The worker finds the voices two folders above the engine's own program.
+#[cfg(windows)]
+const VOICE: &str = "Voice";
+#[cfg(not(windows))]
+const VOICE: &str = "Speech/Voice";
+#[cfg(windows)]
+const ENGINE: &str = "python.exe";
+#[cfg(not(windows))]
+const ENGINE: &str = "bin/python3.12";
+const MODEL: &str = "huggingface/hub/models--hexgrad--Kokoro-82M/snapshots/f3ff3571791e39611d31c381e3a41a3af07b4987";
 pub const PREVIEW_LINE: &str = "Welcome to campus! Let's start at the library.";
 const DOWNLOADS:&str="https://huggingface.co/hexgrad/Kokoro-82M/resolve/f3ff3571791e39611d31c381e3a41a3af07b4987/voices";
 static ADDITIONS: OnceLock<PathBuf> = OnceLock::new();
@@ -64,7 +75,7 @@ fn inspect(root: PathBuf) -> Option<Runtime> {
     if !root.is_absolute() {
         return None;
     }
-    let folder = root.join(MODEL);
+    let folder = root.join(VOICE).join(MODEL);
     // The worker verifies the full 327 MB model before loading its weights.
     if fs::metadata(folder.join("kokoro-v1_0.pth")).ok()?.len() != 327212226
         || !matches_file(
@@ -74,22 +85,10 @@ fn inspect(root: PathBuf) -> Option<Runtime> {
     {
         return None;
     }
-    let bin = root.join("Speech");
-    if !matches_file(
-        &bin.join("python.exe"),
-        &["4d6f5f81a4bca11191c4c7c6b43632694d0a4ce74e068619d8fdc161d469859a"],
-    ) || !matches_file(
-        &bin.join("python312.dll"),
-        &["9a0e3435aaa680d868150f87ab3e388ad2eebc22f87e036155c7b4eda8cd2120"],
-    ) || !matches_file(
-        &bin.join("python312._pth"),
-        &[
-            "b0b5698f33f720a4bfed1049c19bc9d11bd5fe0e64538a9995c1fb1c6b46f36b",
-            "e5d211d53612cfbc89d46181adc8e7277e6895895b49d5e051f3eb6e190ef2e6",
-        ],
-    ) || !bin.join("python312.zip").is_file()
+    if !engine(&root.join("Speech"))
         || !root
-            .join("Voice/site-packages/kokoro/pipeline.py")
+            .join(VOICE)
+            .join("site-packages/kokoro/pipeline.py")
             .is_file()
     {
         return None;
@@ -113,16 +112,44 @@ fn inspect(root: PathBuf) -> Option<Runtime> {
     (!voices.is_empty()).then_some(Runtime { root, voices })
 }
 
+#[cfg(windows)]
+fn engine(bin: &Path) -> bool {
+    matches_file(
+        &bin.join(ENGINE),
+        &["4d6f5f81a4bca11191c4c7c6b43632694d0a4ce74e068619d8fdc161d469859a"],
+    ) && matches_file(
+        &bin.join("python312.dll"),
+        &["9a0e3435aaa680d868150f87ab3e388ad2eebc22f87e036155c7b4eda8cd2120"],
+    ) && matches_file(
+        &bin.join("python312._pth"),
+        &[
+            "b0b5698f33f720a4bfed1049c19bc9d11bd5fe0e64538a9995c1fb1c6b46f36b",
+            "e5d211d53612cfbc89d46181adc8e7277e6895895b49d5e051f3eb6e190ef2e6",
+        ],
+    ) && bin.join("python312.zip").is_file()
+}
+
+// On a Mac the engine is signed inside the app, so macOS checks it instead.
+#[cfg(not(windows))]
+fn engine(bin: &Path) -> bool {
+    bin.join(ENGINE).is_file()
+}
+
 fn locate() -> Option<Runtime> {
     // An explicit override is also how QA exercises standalone fallback.
     if let Some(path) = std::env::var_os("OPENSTAGE_AVATAR_RUNTIME") {
         return inspect(path.into());
     }
-    let bundled = std::env::current_exe()
-        .ok()
-        .and_then(|exe| exe.parent().map(|p| p.join("Kokoro")));
+    let program = std::env::current_exe().ok();
+    #[cfg(windows)]
+    let bundled = program.and_then(|exe| exe.parent().map(|p| p.join("Kokoro")));
+    #[cfg(not(windows))]
+    let bundled = program.and_then(|exe| Some(exe.parent()?.parent()?.join("Resources/Kokoro")));
+    #[cfg(windows)]
     let installed = std::env::var_os("LOCALAPPDATA")
         .map(|p| PathBuf::from(p).join("Programs/OpenStage Avatar/Runtime"));
+    #[cfg(not(windows))]
+    let installed = None;
     let preview = option_env!("OPENSTAGE_REVIEW_RUNTIME").map(PathBuf::from);
     [bundled, installed, preview]
         .into_iter()
@@ -296,9 +323,14 @@ pub fn prepare() {
 // happens however the editor ends. Tauri exits the process from its event loop,
 // so no code after it runs. An engine left loading its model keeps its files in
 // use, and Setup then cannot update or remove them.
+// On a Mac no file stays locked, and the engine ends when its input closes.
+#[cfg(windows)]
 struct Leash(HANDLE);
+#[cfg(windows)]
 unsafe impl Send for Leash {}
+#[cfg(windows)]
 unsafe impl Sync for Leash {}
+#[cfg(windows)]
 impl Leash {
     fn new() -> windows::core::Result<Self> {
         unsafe {
@@ -318,26 +350,30 @@ impl Leash {
         unsafe { AssignProcessToJobObject(self.0, HANDLE(child.as_raw_handle())) }
     }
 }
+#[cfg(windows)]
 impl Drop for Leash {
     fn drop(&mut self) {
         let _ = unsafe { CloseHandle(self.0) };
     }
 }
+#[cfg(windows)]
 static LEASH: OnceLock<Option<Leash>> = OnceLock::new();
 
 fn start(dir: &Path) -> std::io::Result<Service> {
-    let mut command = Command::new(dir.join("python.exe"));
+    let mut command = Command::new(dir.join(ENGINE));
     command.args(["-I", "-B", "-u", "-c", WORKER, HASHES]);
     if let Some(extra) = ADDITIONS.get() {
         command.arg(extra);
     }
+    #[cfg(windows)]
+    command.creation_flags(0x08000000);
     let mut child = command
         .current_dir(dir)
-        .creation_flags(0x08000000)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
         .spawn()?;
+    #[cfg(windows)]
     // Speech still works if this fails. The engine then ends when its input closes.
     if let Some(leash) = LEASH.get_or_init(|| Leash::new().ok()) {
         let _ = leash.hold(&child);
@@ -422,6 +458,7 @@ pub fn read(text: &str, id: &str, pace: f64) -> Result<Vec<u8>, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(windows)]
     #[test]
     fn the_voice_engine_ends_with_the_editor() {
         let leash = Leash::new().unwrap();

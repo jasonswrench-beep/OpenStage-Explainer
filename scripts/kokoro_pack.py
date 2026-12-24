@@ -21,6 +21,10 @@ def sha(path):
     with path.open("rb") as f:
         return hashlib.file_digest(f, "sha256").hexdigest()
 
+def linked(path):
+    # Path.is_junction needs Python 3.12. The release window uses 3.11.
+    return path.is_symlink() or bool(getattr(path.lstat(), "st_file_attributes", 0) & 0x400)
+
 def check(value, message):
     if not value:
         raise ValueError(message)
@@ -33,7 +37,7 @@ def inventory(folder, starter=False):
         for path, dirs, names in os.walk(base):
             d = Path(path)
             for entry in [d, *(d / n for n in dirs)]:
-                check(not entry.is_symlink() and not entry.is_junction(), f"Unexpected link at {entry}")
+                check(not linked(entry), f"Unexpected link at {entry}")
             for name in names:
                 f = d / name
                 check(not f.is_symlink(), f"Unexpected link at {f}")
@@ -66,7 +70,7 @@ def credits(source, starter=False):
     return ("\n".join(lines) + "\n").encode("utf8")
 
 def verify(folder=PACK, starter=False):
-    check(folder.is_dir() and not folder.is_symlink() and not folder.is_junction(),
+    check(folder.is_dir() and not linked(folder),
           "Stage the offline speech files with scripts/kokoro_pack.py first.")
     entries = inventory(folder, starter)
     for file in ("Notices.json", "Read me.txt"):

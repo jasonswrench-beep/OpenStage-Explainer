@@ -1,0 +1,36 @@
+{
+  "identifier": "com.openstageauthor.explainer",
+  "app": {
+    "windows": [
+      {
+        "title": "OpenStage Explainer",
+        "url": "stage.html",
+        "width": 1360,
+        "height": 900,
+        "minWidth": 640,
+        "minHeight": 360,
+        "center": true,
+        "backgroundThrottling": "disabled"
+      }
+    ]
+  },
+  "bundle": {
+    "resources": {
+      "../docs/Laptop test.txt": null,
+      "../docs/Quick-start.txt": null,
+      "../docs/Preview-privacy.txt": null,
+      "../docs/Quick-start-mac.txt": "Quick start.txt",
+      "../docs/Local-data-mac.txt": "Local data.txt"
+    },
+    "targets": ["app", "dmg"],
+    "category": "Education",
+    "copyright": "Copyright 2026 Jason S. Wrench and the OpenStage contributors",
+    "shortDescription": "Make illustrated, narrated lessons.",
+    "macOS": {
+      "minimumSystemVersion": "13.3",
+      "hardenedRuntime": true,
+      "entitlements": "mac/Entitlements.plist",
+      "infoPlist": "mac/Info.plist"
+    }
+  }
+}

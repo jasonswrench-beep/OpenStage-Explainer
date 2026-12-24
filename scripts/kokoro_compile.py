@@ -27,10 +27,9 @@ def selected(rel):
 
 
 if __name__ == "__main__":
-    root = Path(sys.executable).resolve().parent.parent
     if sys.version_info[:2] != (3, 12) or not sys.flags.isolated:
-        raise SystemExit("Use the embedded Windows Python with -I.")
-    site = root / "Voice/site-packages"
+        raise SystemExit("Use the voice engine's own Python with -I.")
+    site = Path(sys.executable).resolve().parent.parent / "Voice/site-packages"
     for source in sorted(site.rglob("*.py")):
         rel = source.relative_to(site)
         if selected(rel):

@@ -1,6 +1,6 @@
 const splash=document.getElementById("boot");
 try {
-  if(!window.__TAURI__?.core?.invoke) throw Error("Open the Windows preview from the application.");
+  if(!window.__TAURI__?.core?.invoke) throw Error("Open OpenStage Explainer from the application.");
   const classroom=new Image();
   classroom.src=new URL("./campus.jpg",import.meta.url).href;
   await classroom.decode();

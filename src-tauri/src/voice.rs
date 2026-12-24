@@ -64,7 +64,7 @@ pub fn read(text: String, voice_id: Option<String>, pace: Option<f64>) -> Result
 
 #[cfg(not(windows))]
 pub fn read(_: String, _: Option<String>, _: Option<f64>) -> Result<Vec<u8>, String> {
-    Err("Local narration has not yet been enabled on this platform.".into())
+    Err("Choose one of the Kokoro voices or import a recording.".into())
 }
 
 #[cfg(windows)]
