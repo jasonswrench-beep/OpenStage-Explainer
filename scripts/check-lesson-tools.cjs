@@ -35,6 +35,7 @@ async function run(){
       window.__TAURI__={window:{getCurrentWindow:()=>({onCloseRequested:()=>{}})},core:{invoke:async(command,args)=>{
         if(command==="voices")return [sys,...(empty?[]:catalog.filter(([id])=>selected.has(id.slice(7))).map(row=>row.slice(0,3)))];
         if(command==="recent")return [];
+        if(command==="author_job")return null;
         if(command==="kokoro_catalog")return catalog;
         if(command==="narrate"){
           window.voiceCalls.push(args);

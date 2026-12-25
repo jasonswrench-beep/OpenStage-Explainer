@@ -30,6 +30,7 @@ async function run(){
       window.__TAURI__={window:{getCurrentWindow:()=>({onCloseRequested:()=>{}})},core:{invoke:async(command,args)=>{
         if(command==='voices')return [['test','Local test voice','en-US']];
         if(command==='recent')return projects;
+        if(command==='author_job')return null;
         if(command==='project_versions'){
           if(window.holdNext){
             window.holdNext=false;
