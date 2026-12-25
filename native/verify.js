@@ -1104,6 +1104,15 @@
     check(!warn.length, "Unhandled errors. "+warn.join(", "));
     await log({...summary,done:true});
   }catch(error){
+    if($("boot")){
+      // Say which part of opening never finished: the picture, the editor's code, the voice list or the lessons.
+      const answers=command=>Promise.race([invoke(command).then(r=>r.length,e=>String(e)),
+        new Promise(resolve=>setTimeout(resolve,5000,"no answer in 5 s"))]);
+      const [voices,recent]=await Promise.all([answers("voices"),answers("recent")]);
+      await log({stalled:{picture:!!window.openStageCampus,voiceMenu:$("reader").textContent.slice(0,80),
+        voices,recent,visibility:document.visibilityState,
+        files:performance.getEntriesByType("resource").slice(-6).map(r=>[r.name.slice(-60),Math.round(r.responseEnd)])}});
+    }
     await log({done:false,error:String(error),trace:error?.stack,
       startup:$("boot")?.textContent,notice:$("status")?.textContent,import:$("importNote")?.textContent,encoder:$("encoderReadiness")?.textContent});
   }
