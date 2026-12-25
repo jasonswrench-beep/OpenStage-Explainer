@@ -53,11 +53,24 @@ pub fn qa_close(app: AppHandle) -> Result<(), String> {
 #[tauri::command]
 pub fn qa_log(app: AppHandle, record: Value) -> Result<(), String> {
     let dir = files::root(&app)?;
-    let mut file = fs::OpenOptions::new()
-        .append(true)
-        .create(true)
-        .open(dir.join("qa.jsonl"))
-        .map_err(|e| e.to_string())?;
+    // Another program, such as a virus scanner, may hold the log for a moment after each line (os error 32).
+    let mut tries = 0;
+    let mut file = loop {
+        let open = fs::OpenOptions::new()
+            .append(true)
+            .create(true)
+            .open(dir.join("qa.jsonl"));
+        match open {
+            Err(e) if e.raw_os_error() == Some(32) && tries < 40 => {
+                tries += 1;
+                std::thread::sleep(std::time::Duration::from_millis(50));
+            }
+            other => break other.map_err(|e| e.to_string())?,
+        }
+    };
+    if tries > 0 {
+        writeln!(file, "{}", serde_json::json!({ "logBusy": tries })).map_err(|e| e.to_string())?;
+    }
     writeln!(file, "{record}").map_err(|e| e.to_string())?;
     if let Some(done) = record["done"].as_bool() {
         file.sync_all().map_err(|e| e.to_string())?;
